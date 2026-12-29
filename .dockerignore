@@ -2,7 +2,7 @@
 *
 !Makefile
 !lgrindef
-!*.tex
+!src
 !thesis.sty
 !thesis.bbl
 !macros
