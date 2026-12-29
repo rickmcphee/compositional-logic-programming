@@ -1,0 +1,2113 @@
+
+\chapter{Survey of Existing Languages}
+\label{chapter:2}
+
+Two example programs were presented in the previous chapter to
+motivate the desired style of compositional programming and to
+illustrate the level of expressiveness required in an actual language.
+In this chapter, three existing programming paradigms are evaluated
+for their suitability of supporting compositionality.  Each paradigm
+is examined according to a collection of desiderata, identified in
+Section~\ref{section:2:desiderata}, which includes: the ease with
+which high-level specifications can be represented as programs; the
+extent to which compositional programs can be written and executed
+without regard to the evaluation order of the language; and, finally,
+the efficiency with which compositional programs are executed in the
+language.  The programming paradigms considered in this chapter are
+functional (Gofer), first-order logic (Prolog), and higher-order logic
+(\lprolog).
+
+Functional programming, considered first, is used to implement an
+elementary relational calculus where relations are represented as
+set-valued functions in order to capture nondeterminism.  However, it
+becomes apparent that such a representation of relations is unable to
+support a general implementation that respects the aforementioned
+desiderata of a compositional language.
+
+We then examine first-order logic programming and review the important
+processes of unification and resolution since they provide the
+foundations upon which later chapters are built.  Furthermore, we
+detail the problems associated with implementing relations in Prolog,
+one of which is its lack of support for higher-order programming.
+This limitation is addressed by the higher-order logic
+language~\lprolog{} which we consider subsequently.  There, we
+describe the method of higher-order unification which is a crucial
+component of~\lprolog's operational mechanism.  However, both these
+logic paradigms share a fundamental shortcoming for implementing a
+truly compositional language, namely the left-to-right computation
+rule they both adopt.  Despite this, we that~\lprolog{} can support a
+partial implementation of the relational language Ruby, albeit through
+the critical use of extra-logical annotations to the program.  The
+implementation is far from satisfactory since the heuristics employed
+in it are unable to generalise to other compositional programs.
+
+A possible fourth contender for review is functional logic
+programming~\cite{Han97,Han94,MR92,BL86} which invariably employs the
+computational mechanism of narrowing~\cite{BBO90,Red87}, a blend of
+rewriting for evaluating functional expressions and resolution for
+evaluating predicates.  However, the functional logic paradigm is
+subsumed by the logic paradigm with regards to compositionality in
+that functional logic languages also employ the left-to-right
+computation rule.  Thus, the findings of this chapter for logic
+languages are equally applicable to functional logic ones.
+
+We conclude by noting that each of the three paradigms considered
+falls short of the language requirements set out in
+Section~\ref{section:2:desiderata} for the support of
+compositionality.  However, the investigation of this chapter
+identifies that first-order logic programming provides a promising
+starting point in the quest for a compositional language.  The
+material presented in this chapter paves the way towards subsequent
+chapters in which alternative computation rules are developed that
+better support compositionality than the predominant left-to-right
+one.
+
+
+\section{The desiderata of a compositional programming language}
+\label{section:2:desiderata}
+
+The primary purpose of the compositional style of programming
+advocated in this thesis is to support the prototyping of high-level
+specifications.  Consequently, a fundamental requirement of any
+compositional language is that it should allow high-level relational
+specifications to be easily translated from abstract mathematical
+notation into programs.  Thus, the syntax of the language should
+unobtrusively permit the phrasing of specifications as programs.  This
+requires the language to support higher-order programming constructs
+since they aid compositionality by facilitating abstraction during
+program construction, as exemplified in the programs of
+Chapter~\ref{chapter:1}.
+
+The second feature of a compositional language is more subtle: since
+specifications are intrinsically devoid of algorithmic detail, a
+compositional language should allow programs to be formulated
+independently of the actual evaluation order employed by the language.
+This requirement underpins the desired declarative nature of the
+language by avoiding the need for compositional programs to be
+constructed with regard to the particular context in which they are
+used.  However, by removing the need for the programmer to consider
+the evaluation order of the language, we must ensure that the
+execution of a compositional program terminates whenever possible.  In
+the absence of such a property, it can be difficult to differentiate
+between programs that are unable to terminate under any circumstances
+and those that can under a specific order of evaluation.
+
+The final requirement, which is related to the previous one, is that
+the language must ensure that programs are executed with predictable
+efficiency behaviour.  That is, the programmer should be able to
+expect the evaluation of a compositional program to proceed with
+comparable efficiency--for example, to within some constant factor of
+an appropriate measure---to one designed for execution in a language
+with a fixed order of evaluation.
+
+The desiderata discussed above are independent of the actual
+operational mechanisms employed by any particular compositional
+language.  However, in this thesis we restrict our attention to
+evaluating mechanisms drawn exclusively from functional, first-order
+logic, and higher-order logic programming, since the most common
+languages based on these paradigms appear to fall short of satisfying
+our desiderata for a compositional language.  Despite this decision,
+it may nevertheless be the case that a novel model of execution exists
+which provides a better foundation for evaluating compositional
+programs than any of the aforementioned ones.  For example,
+\cite{LB94} propose a computational model based upon rewriting
+relational expressions directly using a set of relational axioms;
+although this work has yet to evolve into an actual implementation, it
+may yet prove to be a suitable operational foundation for
+compositional programming.
+
+
+\section{Functional programming languages}
+\label{section:2:fp}
+
+Functional languages provide an unobtrusive syntax for compositional
+programs and possess a well-defined and theoretically simple
+computational model.  For these reasons, functional languages appear
+to be good candidates for supporting compositional programming.
+Moreover, functional languages have been used in the past to implement
+relational calculi~\cite{CH97,Cat93,Hut92b,Macl83}.  However, each of
+these calculi fail to capture the full generality of executing
+specifications whilst simultaneously satisfying the criteria of a
+compositional language set out in the previous section.
+
+For example, the interpreter presented by~\cite{Cat93}, which is
+implemented in the lazy functional language~Miranda (a trademark of
+Research Software Limited), uses the type information of relational
+programs to infer their most appropriate underlying representation:
+either association lists, set-valued functions, or characteristic
+functions.  However, the programmer must often use language primitives
+to restrict the number of elements in the range or domain of a
+relation before applying certain operators like relational converse.
+The reason for this is due to the limitations of implementing
+relations as set-valued functions, which are discussed in
+Section~\ref{section:2:limits}.
+
+Alternatively, the Ruby interpreter~\cite{Hut92b}, which is
+implemented in the functional language~LML, represents relations using
+techniques other than set-valued functions.  The interpreter provides
+primitive definitions of relational composition, converse, and
+product, which are sufficient to allow all other Ruby combining forms
+to be defined directly as functions in~LML.  Nevertheless, this
+implementation executes only a subset of arbitrary Ruby
+specifications, as discussed in Section~\ref{section:2:lml}.
+
+One recent exception to the problem of providing a general
+implementation of relations in a functional language has been
+addressed by~\cite{SS99} who have developed an embedding of Prolog in
+the functional language Haskell.  This novel approach to implementing
+Prolog interprets its logical connectives as Haskell functions which,
+in turn, permits well-known algebraic properties of the functions to
+be inherited into the embedded Prolog program.  Moreover, \cite{SS99}
+have even considered how to integrate aspects of fairness into their
+implementation, advocated earlier by~\cite{MdM96}.
+
+In the remainder of this section, we illustrate the difficulties of
+implementing a compositional language using the natural representation
+of relations as set-valued functions.  We use~Gofer as the
+implementation language and perform the study by introducing a
+relational calculus and then translate it into a Gofer program using a
+simple data refinement of sets to lists.
+
+
+
+\subsection{Relations}
+\label{section:2:relations}
+
+A~\emph{binary relation} $R:A->B$, of type~$A$ to~$B$, is a subset of
+the Cartesian product~$A\times B$ of sets~$A$ and~$B$.  The
+notation~$aRb$ denotes that the pair~$(a,b)\in R$.  The composition of
+two relations~$R:B->C$ and~$S:A->B$, written as~$R\comp S:A->C$, is
+defined as follows:
+\begin{equation*}
+a(R\comp S)c = \exists b.aSb\wedge bRc
+\end{equation*}
+Every relation~$R:A->B$ has a well defined converse~$\wok{R}:B->A$
+defined straightforwardly as
+\begin{equation*}
+b\wok{R}a = aRb
+\end{equation*}
+Converse is contravariant, i.e., reverses composition, in
+that~$\wok{(R\comp S)}=\wok{S}\comp \wok{R}$ and is also an involution
+since~$\wok{(\wok R)}=R$.
+
+The final two operations used are the intersection of two
+relations~$R,S:A->B$, written as~$R\cap S:A->B$, and their union,
+written as~$R\cup S:A->B$.  These operations are defined predictively
+as follows
+\begin{align*}
+a(R\cap S)b &= aRb\wedge aSb\\
+a(R\cup S)b &= aRb\vee aSb
+\end{align*}
+The small collection of relational operators above is already
+sufficient for writing interesting compositional programs.  In the
+next section, we implement relations as set-valued functions in the
+functional programming language Gofer.
+
+
+\subsection{An implementation of relations as set-valued functions in
+  Gofer}
+\label{section:2:fpimp}
+%@+ 
+\def\LGsize{\normalsize}        % Make gofer programs normal size, not
+                                % small
+
+One essential difference between a relation and a function is that a
+relation may relate a single domain value to several range values
+whereas a function, by definition, maps each domain value to precisely
+one range value.  To accommodate the nondeterminism of relations in a
+functional language, we appeal to an alternative mathematical model of
+relations as~\emph{set-valued functions}.  The set-valued function
+representation of relations is particularly suitable since it
+provides an ostensibly natural way to emulate relations in a
+functional language: by considering sets as lists, we can model a
+relation in a functional language as a list-valued function.  Hence, a
+relation is implemented as a function that takes a single domain value
+as its argument and returns a list of all related range values.  We
+present the implementation in the functional programming language,
+Gofer.
+
+
+\subsubsection*{Sets in Gofer}
+
+We implement sets as lists in Gofer using the following type synonym
+with the data type invariant that a set does not contain duplicate
+elements.
+%[
+> type Set a = [a]
+%]
+The invariant is enforced by an appropriate implementation of@setify@,
+i.e.,
+%[
+> setify :: [a] -> Set a
+> setify = nub
+%]
+where the Gofer library function@nub@ removes duplicate elements from
+a list.  
+
+We define the function@set@, which applies a function to all values in
+a set, as follows.
+%[
+> set :: (a -> b) -> Set a -> Set b
+> set = map
+%]
+From an implementation point of view, we do not employ@setify@ here to
+avoid testing equality of lists.
+
+The function@inject@ makes a set out of any value and is defined as
+%[
+> inject :: a -> Set a
+> inject a = [a]
+%]
+
+The function@union@ returns the union of a set of sets and is
+implemented as follows:
+%[
+> union :: Set (Set a) -> Set a
+> union = setify . foldr (++) []
+%]
+By implementing@union@ using the library function@foldr@, we arrive at
+a simple definition and restore the data type invariant for the
+resulting set using@setify@.
+
+Two utility functions that operate on pairs of sets are defined next.
+The first calculates the union of two sets in terms of list
+concatenation as follows:
+%[
+> cup :: (Set a, Set a) -> Set a
+> cup = setify . uncurry (++)
+%]
+The second computes the intersection of two sets by retaining only
+those range elements common to both:
+%[
+> cap :: (Set a, Set a) -> Set a
+> cap (a,b) = (setify . filter (flip elem b)) a
+%]
+In this section we have chosen to implement the set data type using
+lists, however, the functions presented above abstract over the actual
+implementation selected.
+
+
+\subsubsection*{Relations in Gofer}
+
+Using the implementation of sets given in the previous section, we
+define a relation to be a set-valued function using the following type
+synonym:
+%[
+> type Rel a b = a -> Set b
+%]
+The function@unit@ is the identity relation which converts any value
+to a singleton set, where the data type invariant for sets is
+trivially satisfied:
+%[
+> unit :: Rel a a
+> unit = inject
+%]
+We implement the composition of two relations using the function
+%[
+> comp :: Rel b c -> Rel a b -> Rel a c
+> comp r s = union . set r . s
+%]
+The implementations of the union and intersection of set-valued
+functions depend on the function@split@ which forms a pair of sets.
+%[
+> split :: Rel a b -> Rel a c -> a -> (Set b, Set c)
+> split r s a = (r a, s a)
+%]
+Using@split@, the union of two relations is programmed as
+%[
+> join :: Rel a b -> Rel a b -> Rel a b
+> join r s = cup . split r s
+%]
+The intersection of two relations is computed by the function@meet@
+whose implementation is given below.
+%[
+> meet :: Rel a b -> Rel a b -> Rel a b
+> meet r s = cap . split r s
+%]
+The relational combinators above allow for the definition of many
+other useful relational programs in a natural, declarative manner.  
+
+An additional benefit of implementing relations in Gofer is that we
+obtain the built-in Gofer data types---like integers, pairs, and
+lists---for free.  For example, the relation@succ@, which relates an
+integer to its successor, uses the Gofer built-in type@Int@ and is
+programmed as
+%[
+> succ :: Rel Int Int
+> succ = lift (1+)
+%]
+The abstraction function@lift@ converts any Gofer function into a
+relation and is defined as follows:
+%[
+> lift :: (a -> b) -> Rel a b
+> lift f = unit . f
+%]
+We already used Gofer's built-in pair data type in the definition
+of@split@ and we use it again to program the right projection of a
+pair as relation
+%[
+> outr :: Rel (a,b) b
+> outr = lift snd
+%]
+The Gofer list data type is used frequently in the following relational
+programs and we define the list construction relation@cons@ that adds
+an element to a list as follows:
+%[
+> cons :: Rel (a,[a]) [a]
+> cons = lift (uncurry (:))
+%]
+
+The relational combinators implemented thus far are enough to allow
+the implementation of interesting relations.  For example, the
+reflexive, transitive closure of a relation is programmed
+declaratively as
+%[
+> close :: Rel a a -> Rel a a
+> close r = unit `join` ((close r) `comp` r)
+%]
+Using this definition, we can specify the relation@geq@ which computes
+the set of integers greater than or equal to a given integer.
+%[
+> geq :: Rel Int Int
+> geq = close succ
+%]
+Similarly, the relation
+%[
+> leq :: Rel Int Int
+> leq = close (lift (flip (-) 1))
+%]
+relates an integer to all the integers less than or equal to it.  
+
+We can implement a relational fold over lists as follows:
+%[
+> fold :: b -> Rel (a,b) b -> Rel [a] b
+> fold c r [] = unit c
+> fold c r (x:xs) = (union . set (curry r x) . fold c r) xs
+%]
+Many relational programs can be expressed in terms of@fold@.  For
+example, the length of a list can be calculated by the relation
+%[
+> len :: Rel [a] Int
+> len = fold 0 (succ `comp` outr)
+%]
+Therefore, in Gofer, we can query
+%[
+? len [1..5]
+[5]
+%]
+Notice that@len@ always returns a singleton set since@len@ is a
+function.  However,@fold@ is able to return a set that contains more
+than one element, thus capturing the nondeterministic behaviour that
+lends the extra expressiveness to relations.  For example, all the
+subsequences of a list can be computed using the function
+%[
+> subseqs :: Rel [a] [a]
+> subseqs = fold [] (cons `join` outr)
+%]
+The nondeterminism of@subseqs@ arises from the fact that, at each
+step in the relational fold, we decide whether to include the current
+element of the list, using@cons@, or exclude it, using@outr@.  So, the
+query
+%[
+? len (subseqs [1..5])
+[32]
+%]
+determines that there are~32 subsequences, i.e., $2^5$,
+of@[1,2,3,4,5]@ as expected.
+
+So, implementing relations as set-valued functions in Gofer permits
+the natural expression of relational composition, union, and
+intersection.  However, the conspicuous absence of an implementation
+of relational converse is not an accident:  representing relations as
+set-valued functions does raise significant problems since not all the
+essential features of sets can be implemented in Gofer.  The following
+section details these problems.
+
+
+\subsection{Problems with implementing relations as set-valued functions}
+\label{section:2:limits}
+
+In the previous section, we demonstrated that pleasingly declarative
+relational programs can be written in a functional language by
+representing relations as list-valued functions.  However, these
+relational programs ignored an implementation of converse.  Indeed,
+despite the declarative implementation obtained, representing
+relations as set-valued functions presents two substantial problems.
+
+First of all, calculating the converse of a relation is a nontrivial
+operation.  To illustrate this point, consider the relation@outr@
+which was defined in the previous section.  The converse of@outr@---a
+relation that takes an element and returns~\emph{any} tuple whose
+second component is that element---is nondeterministic since the
+second component of the resultant tuple may be any element of the
+appropriate type.  Functional languages like Gofer require each
+applicable value to be explicitly enumerated and if there is an
+infinite number of such values, then the set-valued function will also
+be infinite.
+
+Secondly, introducing relations that return infinite lists is
+problematic itself since the obvious definitions of the set-valued
+relational operations, presented in the previous section, could result
+in non-terminating programs even when the solution set is finite.  For
+example, the set of all numbers can be specified as
+%[
+> top :: Set Int
+> top = join leq geq 0
+%]
+Then, simple expressions like@elem 5 top@ fail to terminate since@leq@
+enumerates the infinite number of integers less than~0 before
+considering those greater than~0.  
+
+However, the exploitation of lazy evaluation when joining infinite
+lists in Gofer can help make an implementation of relations more
+declarative.  To explain, consider the following function that
+interleaves two lists by alternating (``twiddling'') their elements:
+%[
+> twiddle :: [a] -> [a] -> [a]
+> twiddle [] ys = ys
+> twiddle (x:xs) ys = x : twiddle ys xs
+%]
+The function@twiddle@ is `fair' when joining two lists in the sense
+that it always considers elements in both of its arguments,
+whereas@++@ may not if its first argument is infinite.  With this
+knowledge, the occurrence of concatenation in the function@join@ can be
+replaced by@twiddle@ to permit the fair union of infinite relations.
+Similarly,@union@ can be redefined to use@twiddle@, therefore,
+allowing@comp@ to compose infinite relations.  In this case, the
+expression@elem 5 top@ would terminate with the answer@True@.
+
+Despite improving the termination behaviour for the relational
+operators above, the same trick of using@twiddle@ cannot be applied to
+the function@meet@ since it is obliged to traverse the entire length
+of a list, finite or otherwise, in the search for duplicates.  For
+example, to determine the intersection of@geq@ and@leq@, which is a
+finite relation, the following query could be used
+%[
+? meet geq leq 4
+[4
+%]
+However, Gofer does not terminate here since all the elements of an
+infinite list must be enumerated.  So, a direct implementation of
+relations as set-valued functions---complete with relational
+converse---in a functional language is unsatisfactory since relations
+that operate on infinite domains often require the enumeration of
+infinite lists, even when the relation itself is finite.
+Consequently, many simple relations can fail to terminate.
+
+
+
+\subsection{An existing implementation of Ruby in LML}
+\label{section:2:lml}
+
+In this section, we give a brief overview of an existing
+implementation of a Ruby interpreter~\cite{Hut93,Hut92b}.  We refer to
+this implementation as the `interpreter' to avoid confusion with the
+Ruby implementation presented in Chapter~\ref{chapter:1}.
+
+The analogy between circuits and Ruby expressions in the interpreter
+is more rigorous than in Section~\ref{section:1:ruby}.  In particular,
+each Ruby primitive in the interpreter has identified inputs and
+outputs, just as in any real circuit.  On the other hand, the programs
+of Section~\ref{section:1:ruby} capture the specification of Ruby
+expressions---rather than their interpretation as real circuits---and,
+consequently, can specify circuits that are unable to be described
+directly in hardware.  Thus, the Ruby implementation of
+Section~\ref{section:1:ruby} permits the execution of Ruby
+specifications whilst the interpreter executes Ruby programs, i.e.,
+actual circuits.
+
+The interpreter operates on the subset of Ruby specifications that
+adhere to a definition of being `executable', i.e., those
+specifications that are `causal relations'~\cite{Hut92b}.
+Essentially, a Ruby circuit is executable if each component of the
+circuit is a function (rather than a relation) and the value of each
+`wire' connecting components in the circuit can be determined by these
+functions.  Moreover, the value of each wire is determined by only one
+circuit component and the value of an input wire must not depend upon
+the value of any output wire from the same component, unless delay
+components are used.  (Delay components are used in sequential
+circuits to allow their input value during one clock cycle of the
+circuit to be returned as their output value during a subsequent clock
+cycle.  However, as is the case with~\cite{Hut92b}, we make no use of
+them in the following discussion.)  An executable circuit need not be
+a functional program and the interpreter is able to compute Ruby
+circuits that contain uses of relational converse, for example.
+
+Since each Ruby circuit component in the interpreter has a notion of
+directionality, i.e., each component has defined inputs and outputs,
+two components can only be composed if the output value of the first
+follows the input direction of the second.  For example, consider
+the~\literal{not} primitive for logical negation, defined in the
+syntax of Section~\ref{section:1:ruby} as:
+\begin{prolog}
+not true false :- .
+not false true :- .
+\end{prolog}
+The circuit corresponding to this definition is shown below where the
+data flows from left to right, as indicated by the direction of the
+arrows.
+\begin{center}
+\begin{picture}(55,25)(0,0)
+\put(0,12.5){\vector(1,0){15}}
+\put(15,0){\framebox(25,25){$not$}}
+\put(40,12.5){\vector(1,0){15}}
+\end{picture}
+\end{center}
+The composition of two circuits in the interpreter is only possible if
+the arrows of each circuit to be composed flow in the same direction.
+Thus, the composition~\literal{not~\$comp~not} of two~\literal{not}
+components is executable as the following circuit shows:
+\begin{center}
+\begin{picture}(40,25)(0,0)
+\put(0,12.5){\vector(1,0){15}}
+\put(15,0){\framebox(25,25){$not$}}
+\put(40,12.5){\vector(1,0){18}}
+\end{picture}
+\begin{picture}(55,25)(0,0)
+%\put(0,12.5){\line(1,0){15}}
+\put(15,0){\framebox(25,25){$not$}}
+\put(40,12.5){\vector(1,0){15}}
+\end{picture}
+\end{center}
+However, the Ruby specification~\literal{not~\$comp~(conv~not)} is not
+executable since, in its representation as a circuit below, the wire
+connecting both components is driven twice:
+\begin{center}
+\begin{picture}(40,25)(0,0)
+\put(0,12.5){\vector(1,0){15}}
+\put(15,0){\framebox(25,25){$not$}}
+\put(40,12.5){\vector(1,0){10}}
+\end{picture}
+\begin{picture}(55,25)(0,0)
+\put(15,12.5){\vector(-1,0){10}}
+\put(15,0){\framebox(25,25){$not^\circ$}}
+\put(55,12.5){\vector(-1,0){15}}
+\end{picture}
+\end{center}
+(The label~$not^\circ$ in the circuit above
+represents~\literal{conv~not}.)  Consequently, the interpreter rejects
+this program since it is a Ruby specification rather than an
+executable program.  On the other hand, this specification can be
+executed in the compositional logic language of
+Section~\ref{section:1:ruby} using a query of the following form:
+\begin{prolog}
+# :- (not $comp (conv not)) true A.
+\end{prolog}
+%$
+The result of this query is~\literal{A=true}.  
+
+The primary benefit of the Ruby interpreter is to execute circuits
+that are realisable in hardware whilst that of the compositional
+language of Section~\ref{section:1:ruby} is to execute specifications.
+The Ruby language is designed to provide a method of describing the
+abstract behaviour of a circuit in a high-level notation and then
+permit its transformation to an `executable' program through the
+application of various algebraic laws.  Therefore, the interpreter and
+the implementation of Section~\ref{section:1:ruby} complement each
+other and illustrate the distinct roles of a programming language and
+a specification language.
+
+
+
+\section{First-order logic programming languages}
+\label{section:2:folp}
+%@- 
+\def\LGsize{\small}             % Set default size to small again
+
+The example compositional programs presented in
+Chapter~\ref{chapter:1} made fundamental use of a higher-order syntax
+to allow partially applied relations to be passed as arguments to
+other relations.  Functional programming, as illustrated in the
+previous section, provides support for higher-order programming that
+is both natural for the programmer and semantically well-founded.
+However, first-order logic programming, as its name suggests, lacks
+the same solid theoretical foundation for higher-order constructs.
+Therefore, an examination of first-order logic programming, using
+Prolog, is necessary to evaluate the extent to which it satisfies the
+desiderata for compositional programming given at the beginning of
+the chapter.  
+
+In this section, we review the aspects of first-order logic
+programming that will be used pervasively in subsequent chapters: the
+structure of terms, substitutions, unification, and SLD-resolution.
+We restrict our attention to definite programs only, i.e., those free
+of negated literals, since the extension to include negative literals
+in definite programs is straightforward~\cite{Llo87}.  The material
+contained in this section is standard from the literature and further
+details can be found in~\cite{Hog90,Llo87}, for example.
+
+
+
+\subsection{Terms, programs, goals, and substitutions}
+\label{section:2:terms}
+
+Let us begin by defining the structure of terms and programs in
+first-order logic languages.
+
+\begin{definition}[Terms and literals]
+  \label{def:2:terms}
+  Let~$X$ be a set of variables and~$\Omega$ a set of constant
+  symbols.  The~\emph{terms} (or~\emph{literals}) of the programming
+  language are defined inductively by the grammar
+  \begin{align*}
+    \Term X\bnf~& x\\
+            |~~~& f(t_1,\dots,t_n)
+  \end{align*}
+  where~$x\in X$, $f\in\Omega$, and~$t_1,\dots,t_n\in\Term X$
+  for~$n\geq0$.  In the case where~$n=0$, we write~$f$ rather
+  than~$f(\,)$.
+\end{definition}
+
+In untyped logic programming languages, like Prolog, the arity of a
+constant symbol~$f$ can vary between its occurrences in a program,
+although such behaviour is prohibited in strongly typed languages,
+like Mercury.
+
+\begin{definition}[Definite clauses and programs]
+  A~\emph{definite clause}, or just~\emph{clause}, is a
+  formula~\literal{A:-B_1,\dots,B_n}, for~$n\geq0$.  The literal~$A$
+  is called the~\emph{head} of the clause and the outermost constant
+  in~$A$ is called a~\emph{predicate} symbol.  The
+  literals~$B_1,\dots,B_n$ form the~\emph{body} of the clause.
+  When~$n=0$, we write the clause as~\literal{A:-} and refer to it as
+  a~\emph{fact}.  Finally, a~\emph{program} is a set of clauses.
+\end{definition}
+\hyperrefskipvspace
+\begin{definition}[Goal clauses]
+  \label{def:2:goal}
+  A~\emph{goal clause}, also known as a~\emph{query} or just
+  a~\emph{goal}, is a formula~\literal{\#:-B_1,\dots,B_n}
+  where~$B_1,\dots,B_n$ are literals, for~$n\geq0$.  The symbol~$\#$
+  is a unique predicate symbol that cannot appear in a program.
+  When~$n=0$, we write the goal as~\literal{\#:-} and refer to it as
+  the~\emph{empty clause}.
+\end{definition}
+
+Most presentations of first-order logic programming in the literature
+make a distinction between terms and literals: terms being that subset
+of literals devoid of predicate symbols.  In the current review, no
+such distinction is made and, in Section~\ref{section:3:ho}, we argue
+that such a distinction prohibits the natural adoption of higher-order
+programming constructs in logic languages.
+
+The operational framework of a first-order logic language requires a
+procedure to determine whether or not a query succeeds with respect to
+a given program.  The resulting~\emph{proof procedure} must match
+literals in a goal with clauses in a program and apply the technique
+of choosing only those values for the variables of a literal when an
+appropriate value becomes apparent.  In other words, logic variables
+are `place holders' until the proof procedure can determine suitable
+values for them.  \emph{Substitutions} bind variables to terms and can
+be considered as functions, as defined next.
+
+\begin{definition}[Substitutions]
+  \label{def:2:subs}
+  Let~$X$ and~$Y$ be sets of variables.  A
+  substitution~$\phi:X->\Term Y$ is a total function mapping
+  variables to terms.  For~$X=\set{x_1,\dots,x_n}$ and~$n\geq0$, we
+  represent~$\phi$ using the
+  notation~$\set{\single{x_1}{s_1},\dots,\single{x_n}{s_n}}$ where 
+  variables~$x_i$ map to terms~$s_i$, for~$1\leq i\leq n$.  (For
+  brevity, we will ignore pairs of the form~$\single{x_i}{x_i}$,
+  simply assuming their existence.)
+  The set~$Y$ is given by~$\bigcup_{i=1}^n\fn{vars}~s_i$, where the
+  function~$\fn{vars}:\Term Y->\Pow Y$ takes a term and returns the
+  set of variables contained in that term.
+\end{definition}
+
+The result of a computation in a logic language is a substitution
+generated by the matching process mentioned above.  The proof
+procedure uses these substitutions to systematically replace variables
+in a term by other terms.  The~\emph{instance} of a term under a
+substitution is obtained according to the definition below.
+
+\begin{definition}[Application of substitutions]
+  \label{def:2:apply}
+  Given~$\phi=\set{\single{x_1}{s_1},\dots,
+    \single{x_n}{s_n}}:X->\Term Y$, we define a 
+  function~$[\phi]:\Term X->\Term Y$ (pronounced ``apply~$\phi$'')
+  that determines the~\emph{instance} of a term~$t$ under~$\phi$ as
+  follows: 
+  \begin{gather*}
+    t[\phi]=
+    \begin{cases}
+      \phi~x,                       &\text{if $t=x\in X$}\\
+      f(t_1[\phi],\dots,t_n[\phi]), &\text{if $t=f(t_1,\dots,t_n)$}
+    \end{cases}
+  \end{gather*}
+  That is, when~$\phi$ is applied to a variable, that variable
+  gets replaced by whatever~$\phi$ maps it to and when~$\phi$ is
+  applied to a composite term, $\phi$ is applied to each subterm.
+\end{definition}
+
+Substitutions obey several important algebraic properties that aid the
+construction of the desired proof procedure.  In particular, we can
+define the composition of two substitutions; given two
+substitutions~$\sigma:X->\Term Y$ and~$\phi:Y->\Term Z$, there exists
+another substitution~$\phi\comp\sigma:X->\Term Z$, called
+the~\emph{composition} of~$\sigma$ and~$\phi$, such that the identity
+\begin{equation}
+\label{eq:2:subs:compose}
+  (\phi\comp\sigma)~x = (\sigma x)[\phi]
+\end{equation}
+holds.  Furthermore, it is easy to prove that 
+\begin{equation*}
+  t[\phi\comp\sigma] = t[\sigma][\phi]
+\end{equation*}
+for all terms~$t$ and that the composition of substitutions is
+associative.  
+
+The identity substitution $\iota : X -> \Term X$ maps each variable to
+itself and is defined simply as~$\iota~x = x$.  The
+substitution~$\iota$ is the unit of composition
+since~$\iota\comp\phi=\phi=\phi\comp\iota$.  The proofs of the above
+well-known properties of substitutions are straightforward and we omit
+the details.
+
+
+
+\subsection{Unification}
+
+As mentioned in the previous section, the matching of literals in a
+goal with clauses in a program is the key component of the proof
+procedure used to determine whether a goal is a logical consequence of
+a program.  The matching process is known
+as~\emph{unification}~\cite{PW78} and unifying two terms produces a
+substitution such that the terms become identical after applying this
+substitution over them.  Moreover, the substitution created by the
+unification algorithm is the `most general' one possible in the sense
+that all other unifiers are an instance of it.  Most general unifiers
+prevent the generation of useless instances of literals in the proof
+procedure and help keep the search space that a computer must examine
+as small as possible.
+
+\begin{definition}[Most general unifiers]
+  \label{def:2:unifiers}
+  Let~$D=\set{(s_1,t_1),\dots,(s_n,t_n)}$ be a set of pairs of terms
+  from~$\Term X$, for~$n\geq1$, and~$\phi:X->\Term Y$ be a
+  substitution.  We say that~$\phi$~\emph{unifies}, or~\emph{is a
+    unifier of}, $D$ if~$s_i[\phi]=t_i[\phi]$, for all~$1\leq i\leq
+  n$.  Moreover, we call~$\phi$ a~\emph{most general unifier} if, for
+  every other unifier~$\psi:X->\Term Y$ of~$D$, there exists a
+  substitution~$\sigma:Y->\Term Y$, such that~$\psi=\sigma\comp\phi$.
+  The most general unifier~$\phi$ of two terms is unique up to the
+  renaming of the variables in~$Y$.
+\end{definition}
+
+\begin{boxfig}
+  \begin{gather*}
+    unify~u~v=\\
+    \quad\text{let }D:=\set{(u,v)},\phi:=\iota,ok:=\text{true}\\
+    \quad\text{while }ok\text{ and }D\ne\emptyset\text{ do}\\
+    \qquad\text{let }D'\cup\set{(s,t)}=D\\
+    \quad\qquad
+    \begin{aligned}
+      \text{if }&{}s=x=t\longrightarrow D:=D'\\
+      \choice\ ~&{}s=x\notin t\longrightarrow D:=D'[\single xt],
+        \phi:=\set{\single xt}\comp\phi\\
+      \choice\ ~&{}t=x\notin s\longrightarrow D:=D'[\single xs],
+        \phi:=\set{\single xs}\comp\phi\\
+      \choice\ ~&{}s=f(t_1,\dots,t_n)\text{ and } t=f(s_1,\dots,s_n)
+        \longrightarrow D:=D'\cup\set{(t_i,s_i)~|~1\leq i\leq n}\\
+      \choice\ ~&\text{otherwise}\longrightarrow ok:=\text{false}\\
+      \text{fi }&
+    \end{aligned}\\
+    \quad\text{od}\\
+    \quad
+    \begin{aligned}[t]
+      \text{if } &ok\longrightarrow\text{Just }\phi\\
+      \choice\ ~ &\text{otherwise}\longrightarrow\text{Nothing}\\
+      \text{fi }&
+    \end{aligned}
+  \end{gather*}
+  \caption{The unification algorithm for two terms.}
+  \label{fig:2:unify}
+\end{boxfig}
+
+An algorithm that determines the most general unifier of two terms is
+given in Figure~\ref{fig:2:unify}.  By a slight abuse of notation, we
+understand the application of a substitution~$\phi$ over a set~$D$ of
+pairs of terms by defining
+\begin{equation}
+\label{eq:2:subs:pairs}
+  D[\phi] = \set{(s[\phi],t[\phi])~|~(s,t)\in D}.
+\end{equation}
+The gist of the algorithm is that~$ok=\fn{false}$ if the terms~$u$
+and~$v$ are not unifiable, otherwise $ok=\fn{true}$.  In the latter
+case, we let~$\phi$ be a unifier of~$u$ and~$v$; moreover, we
+write~$\psi=\sigma\comp\phi$, for~$\psi$ some other unifier of the
+disagreement set~$D$ and~$\sigma$ some substitution.  Therefore,
+$\phi$ accumulates the most general unifier of~$u$ and~$v$ as the
+computation progresses whilst~$D$ represents the disagreement set
+containing those parts of~$u$ and~$v$ pending unification.  The
+invariant maintained by the algorithm, which is used in a proof of the
+correctness of~$unify$, is as follows.
+
+\begin{proposition}
+  \label{prop:2:unify}
+  The invariant of the {\rm while} loop in the unification algorithm,
+  illustrated in~Figure~\ref{fig:2:unify}, is as follows:
+  \begin{enumerate}  \setlength\itemsep{0pt}
+  \item If $u$ and $v$ have a unifier then $ok=\fn{true}$.
+  \item If $ok=\fn{true}$ then some substitution $\psi$ unifies~$u$
+    and~$v$ if and only if there exists a substitution~$\sigma$ such
+    that~$\psi=\sigma\comp\phi$ and~$\phi$ unifies~$D$.
+  \end{enumerate}
+\end{proposition}
+
+The function~$unify$, therefore, returns either~`Nothing', signalling
+that the disagreement pair is not unifiable, or~`Just~$\phi$'
+where~$\phi$ is the most general unifier of the terms~$u$ and~$v$ as
+established by the following lemma, whose proof is well known and is
+omitted.
+
+\begin{lemma}
+  If two terms~$u$ and $v$ have a unifier, then they have a most
+  general unifier.  Moreover, the function~$unify~u~v$ determines
+  this fact.
+\end{lemma}
+
+Let us now step through an example unification of two terms.  Consider
+the computation of~$unify~f(a,g(X),Y)~f(Y,g(h(Z)),V)$.  After the
+first iteration of the while loop in the algorithm of
+Figure~\ref{fig:2:unify}, we obtain the disagreement
+set
+\begin{equation*}
+  D_1=\set{(a,Y),(g(X),g(h(Z))),(Y,V)}
+\end{equation*}
+On the next iteration of the loop, we can select any disagreement pair
+from~$D_1$; suppose we select~$(Y,V)$.  The unification of this pair
+produces the single substitution~$\phi_1=\set{\single YV}$ and we
+apply this over the remaining pairs in~$D_1$ to form the new
+disagreement set
+\begin{equation*}
+  D_2=\set{ (a,V), (g(X),g(h(Z)))}
+\end{equation*}
+Suppose we select~$(a,V)$ at the subsequent unification step.  The
+resulting substitution is~$\phi_2=\set{\single Va}$ which we apply
+over~$D_2$ to obtain the new set
+\begin{equation*}
+  D_3=\set{(g(X),g(h(Z)))}
+\end{equation*}
+There is only one pair to choose at the next unification step which
+results in the formation of the set
+\begin{equation*}
+  D_4=\set{(X,h(Z))}
+\end{equation*}
+The final unification step produces the
+substitution~$\phi_3=\set{\single X{h(Z)}}$ and the empty disagreement
+set.  Therefore, the most general unifier of the two
+terms~$f(a,g(X),Y)$ and~$f(Y,g(h(Z)),V)$
+is~$\phi=\phi_3\comp\phi_2\comp\phi_1$.  The application of~$\phi$
+over both terms produces the unified term~$f(a,g(h(Z)),a)$.
+
+In this section, we have reviewed an algorithm to calculate the most
+general unifier for two terms if it exists.  What we now require is a
+proof procedure to check whether a goal is a logical consequence of a
+program.  The systematic search for the proof of a goal, with respect
+to a given program, is centred around the process of~\emph{resolution}
+and we discuss this in the following section.
+
+
+
+\subsection{SLD-resolution}
+\label{section:2:SLD}
+
+In this section, the computational strategy of resolution is reviewed.
+Logic programming languages, like Prolog, use a particularly simple
+form of resolution, called~\emph{SLD-resolution} (Selected literal
+using Linear resolution for Definite clauses), that allows a
+programmer to write efficient programs.  The drawback of using
+SLD-resolution, as we shall see shortly, is that the search for a
+proof of a goal can often fail to terminate even for logically simple
+queries.  In other words, a Prolog programmer must be cognisant with
+the manner in which programs are executed by Prolog and construct
+programs accordingly.  Consequently, the declarative nature of Prolog
+programs is often severely restricted.
+
+Resolution is called an `inference rule' because it derives
+information about a goal and a program.  A choice exists of how to
+perform resolution; for example, individual clauses in the program
+could be selected to match with literals in a goal or, alternatively,
+program clauses could be matched together to form new clauses to
+resolve a goal with.  The former of these methods, called~\emph{linear
+  resolution}, involves resolving a literal in the goal with a clause
+taken from the program, producing a new goal which we continue to
+resolve in the same manner, and forms the basis of resolution for
+languages like Prolog.  The soundness and completeness of resolution
+are proved, for example, by~\cite{AvE82} where `soundness' means that
+each derived resolvent is a logical consequence of the program and
+`completeness' means that all such consequences of the program may be
+derived by resolution.
+
+Linear resolution itself allows various choices at each resolution
+step during the proof of a goal: if a goal has more than one literal,
+any literal from the goal may be selected for resolution and,
+moreover, any program clause may be chosen to resolve with the
+selected literal.  The method of selecting program clauses is called
+the~\emph{search strategy} and the goal literal called
+the~\emph{computation rule} (or~\emph{selection strategy}).  It is,
+however, well known that any applicable program clause or goal literal
+may be selected and still retain the aforementioned soundness and
+completeness properties of resolution~\cite{Spi96,Hog90,Llo87,AvE82}.
+With this in mind, both the search strategy and the computation rule
+can be fixed in advance to allow the systematic search for proofs of a
+goal.
+
+The proof of a goal can be visualised in the form of a tree structure,
+with each node labelled with a goal and each branch representing the
+result of a resolution step.  Given the myriad of choices possible in
+a resolution, it is not difficult to imagine that this tree can
+quickly become enormous.  From the point of view of systematically
+searching for a proof of a goal, a priority is to reduce the size of
+search space that a machine must examine before successfully finding
+an answer.  One resolution-based method of searching for proofs that
+restricts the size of a search tree is called~\emph{SLD-resolution},
+adopting linear resolution and a predetermined computation rule and
+search strategy.  We now give a few definitions to formalise the use
+of SLD-resolution for searching for a proof of a query with respect to
+some program.
+
+\begin{definition}[SLD-resolution]
+  \label{def:2:SLD}
+  Let $C=A\If B_1,\dots,B_m$, for $m\ge 0$, be a definite clause, and
+  $G=\goal{A_1,\dots,A_n}$, for $n\ge 1$, a goal such that~$A_1$
+  and~$A$ are unifiable with most general unifier~$\phi$.
+  Then the~\emph{SLD-resolvent} of~$C$ and~$G$ is the goal
+  \begin{equation*}
+    G' = (\#\If B_1,\dots,B_m, A_2,\dots,A_n)[\phi]
+  \end{equation*}
+  The substitution~$\phi$ is called the~\emph{substitution of the
+    SLD-resolution}.
+\end{definition}
+
+A sequence of SLD-resolutions forms an~\emph{SLD-derivation} where the
+selected literal, the substitution of the SLD-resolution, and the
+program clause used to resolve with, are recorded for each resolution
+step.
+
+\begin{definition}[SLD-derivation]
+  \label{def:2:SLDder}
+  For a program~$P$ and a goal~$G$, an~\emph{SLD-derivation}
+  of~$P\cup\set{G}$ is a (possibly infinite) sequence of
+  triples~$\der{G_1}{C_1}{\phi_1},\dots,\der{G_n}{C_n}{\phi_n}$,
+  for~$n\geq1$, where $C_n$ denotes a `variant' of a definite clause
+  in~$P$, $G_n$ is a goal (we distinguish~$G_1=G$), and~$\phi_n$ is a
+  substitution.  Moreover, for~$1\le i<n$, $G_{i+1}$ is~\emph{derived
+    from}~$G_i$ and~$C_i$ via substitution~$\phi_i$ by an
+  SLD-resolution.
+\end{definition}
+\noindent A variant clause~$C$ is identical to its corresponding
+program clause except that all variables in~$C$ are renamed to avoid
+clashes with variables in the current derivation.
+
+The basic method of searching for a proof of a
+goal~$G=\goal{A_1,\dots,A_n}$ with respect to a program~$P$ involves
+interpreting the symbol~`$\#$' in a special way.  In particular,
+`$\#$' is imagined as a unique predicate symbol of no arguments; then
+the literals in~$G$ are repeatedly resolved with relevant clauses
+from~$P$ until the process either fails or derives the empty
+clause~$\#\If$, from Definition~\ref{def:2:goal}.  This process,
+called~\emph{refutation}, utilises SLD-resolution and the unification
+algorithm presented earlier to determine the most general values of
+any free variables in~$G$.  The definition of this process,
+called~\emph{SLD-refutation}, is as follows.
+
+\begin{definition}[SLD-refutation]
+  \label{def:2:SLDrefute}
+  For a program~$P$ and a goal~$G$, an~\emph{SLD-refutation} of~$G$ is
+  an SLD-derivation for~$P\cup\set{G}$ starting at~$G$ and ending
+  with~$G_n=\#\If$, for~$n\geq1$.  If the substitutions of the
+  SLD-resolutions in the derivation are~$\phi_1,\dots,\phi_n$, then
+  the~\emph{answer substitution of the refutation}
+  is~$\phi=\phi_n\comp\dots\comp\phi_1$.
+\end{definition}
+
+The search tree formed from an SLD-resolution is commonly known as
+an~\emph{SLD-tree}, and we define them as follows.
+
+\begin{definition}[SLD-trees]
+  \label{def:2:SLDtrees}
+  Let~$P$ be a program and~$G$ a goal.  An SLD-tree for~$P\cup\set{G}$
+  is a (possibly infinite) tree with each node labelled with a goal
+  and each branch labelled with a substitution so that the following
+  conditions are satisfied:
+  \begin{enumerate}     \setlength\itemsep{0pt}
+  \item The root node of the tree is~$G$.
+  \item Let $G'={\#\If A_1,\dots,A_n}$, for~$n\ge 1$, be a node in the
+    tree.  For each program clause $A\If B_1,\dots,B_m$, for~$m\ge 0$,
+    such that~$A_1$ and~$A$ are unifiable with most general
+    unifier~$\phi$, the node has a
+    child~\goal{(B_1,\dots,B_m,A_2,\dots,A_n)[\phi]}.  We label the arc
+    connecting~$G'$ to a child with the substitution of the
+    SLD-resolution and call~$A_1$ the~\emph{selected literal}.
+  \item Nodes labelled with the empty goal~$\#\If$ have no children.
+  \end{enumerate}
+  Each sequence of nodes in an SLD-tree is clearly either an
+  SLD-refutation or an SLD-derivation.
+\end{definition}
+
+The shape of the SLD-tree generated for a query depends on the
+particular computation rule employed in the SLD-resolution; indeed,
+the choice of rule can have a tremendous influence on the size of the
+corresponding SLD-tree.  Nevertheless, every SLD-tree is essentially
+the same with respect to the refutations it contains.  In other words,
+every SLD-tree contains the same number of refutations, irrespective
+of the computation rule used in the resolution steps.  This result is
+a reformulation of the completeness of SLD-resolution.  
+
+In this section, we have only considered the resolution of definite
+programs, i.e., those free of negation, since extending a logic
+language to include negative literals is straighforward~\cite{Llo87}.
+The essential alteration is the use of a~\emph{safe} computation
+rule~\cite{Llo87} which selects a negative literal in a goal only when
+it is ground (variable free) to ensure its resolution cannot result in
+an unsound answer substitution.  Now that we have reviewed the
+important aspects of SLD-resolution, we can evaluate Prolog against
+the desiderata for a compositional language.
+
+
+
+\subsection{Higher-order logic programming in Prolog}
+\label{section:2:Prolog}
+
+The use of higher-order functions in functional programming results
+in concise programs, encourages program reuse, and, by abstracting
+common patterns of recursion, promotes the development of formal
+results about programs.  On the other hand, Prolog programs are
+typically constructed from first-order predicates, with the flow of
+data between literals in a goal facilitated through the use of logic
+variables rather than from combinators.  Indeed, a first-order syntax
+actively hinders the adoption of a compositional style of programming
+in Prolog.  Superficially, then, Prolog may appear to lack the
+desiderata of compositional programming.  Therefore, in this section,
+Prolog is assessed on its ability to support compositionality both in
+terms of syntax and operational behaviour.
+
+To illustrate the traditional, stylistic differences between logic and
+functional programs, let us consider how we might write the well known
+insertion sort algorithm in both paradigms.  An experienced functional
+programmer often writes programs using higher-order functions to
+express recursive algorithms over particular data structures.  So, one
+might expect the following definition of insertion sort in the
+functional language, Gofer.
+\begin{prolog}
+> insert a \nil = [a]
+> insert a (b:x) 
+>      | a\leq{}b = a:b:x
+>      | otherwise = b:insert a x
+
+> isort = foldr insert \nil
+\end{prolog}
+Note that~\literal{isort} is defined using a standard pattern of
+recursion over lists, embodied by the function~\literal{foldr}.
+
+On the other hand, a Prolog programmer must often express recursion
+explicitly since higher-order constructs are alien to pure Prolog.  A
+typical Prolog implementation of insertion sort is as follows:
+\begin{prolog}
+insert(A,\nil,[A]) .
+insert(A,[B|Y],[A|B|Y]) :- A\leq{}B.
+insert(A,[B|Y],[B|Z]) :- A>B, insert(A,Y,Z).
+
+isort(\nil,\nil) .
+isort([A|X],Y) :- isort(X,Z), insert(A,Z,Y).
+\end{prolog}
+The absence of higher-order predicates makes abstraction impossible in
+pure Prolog, resulting in programs that regularly contain many
+identical instances of the same recursive patterns that could
+otherwise be abstracted out into combinators.  Nevertheless, the
+benefits of higher-order programming have not entirely escaped the
+logic programming community and, over the years, Prolog
+implementations have included ad-hoc support for higher-order
+programming features at the syntactic level.  However, to say that
+such attempts have failed to catch on would be quite an
+understatement.
+
+The reason for the apparent apathy towards higher-order programming in
+Prolog can be attributed to its lack of appropriate theoretical
+foundations.  Consequently, this has fostered an obscure syntax for
+programming with higher-order predicates in Prolog and such programs
+are notoriously hard to decipher in comparison to their functional
+counterparts.  Two predominant methods of supporting higher-order
+predicates in Prolog exist, both involving the use of meta-level
+predicates.  We discuss both in turn below.
+
+
+\subsubsection*{The `call' primitive in Prolog}
+
+The meta-level predicate~\literal{call} is often provided as a
+primitive in many implementations of Prolog, including
+Mercury~\cite{SHC95}, to support higher-order programming.  In such
+cases, \literal{call(Q)} treats~\literal{Q} as a goal and evaluates
+it.  For example, if~\literal{Q} is~\literal{isort([3,2,1],Y)}
+then~\literal{call(Q)} is equivalent to~\literal{isort([3,2,1],Y)}.
+Supplementary versions of~\literal{call} are also provided to cater
+for arguments greater than one, such
+that~\literal{call(Q,A_1,\dots,A_n)} is evaluated by passing the
+literals~\literals{A_1,\dots,A_n} as extra arguments to~\literal{Q}
+before evaluating it.  Using the~\literal{call} notation, then, the
+higher-order predicate~\literal{foldr} can be defined in Prolog as
+\begin{prolog}
+foldr(F,C,\nil,C).
+foldr(F,C,[A|X],B) :- foldr(F,C,X,D), call(F,A,D,B).
+\end{prolog}
+From this, the~\literal{isort} predicate defined at the beginning of
+the section can be reformulated as
+\begin{prolog}
+isort(X,Y) :- foldr(insert,\nil,X,Y).
+\end{prolog}
+resulting in a program much more similar to its functional
+counterpart.
+
+However, the main drawbacks of using~\literal{call} are two-fold:
+firstly, programs must explicitly contain occurrences
+of~\literal{call}, unnecessarily cluttering the code and reducing the
+aesthetic benefits of higher-order programming; secondly, the
+higher-order features that~\literal{call} provides are less expressive
+than those found in functional programming languages.  In particular,
+predicates are not first class objects in such logic programs since
+they cannot be returned as the result of a predicate.  The following
+example illustrates this point.
+
+\begin{example}
+  \label{ex:2:call}
+  Consider the Prolog program below that defines relational
+  composition and the addition predicate for Peano natural numbers.
+\begin{prolog}
+compose(R,S,A,C) :- call(S,A,B), call(R,B,C).
+
+add(0,N,N) .
+add(s(M),N,s(K)) :- add(M,N,K).
+\end{prolog}
+  The query
+\begin{query}
+\label{query:2:prolog:sum}
+# :- foldr(compose(add,add(1)),0,[1],A).
+\end{query}
+  is intended to add~1 to each value in the given list and then sum
+  this new list.  However, when executed in Prolog, the query fails,
+  returning the non-informative answer~\literal{no}.  To see why this
+  is so, consider the SLD-tree for~(\ref{query:2:prolog:sum}) shown in
+  Figure~\ref{fig:2:prolog:sum1}.
+  \begin{boxfig}
+    \vskip2ex
+    \begin{center}
+      \input{sum1.tex}
+    \end{center}
+    \caption{The SLD-tree for~$\#\If
+      foldr(compose(add,add(1)),0,[1],A)$ implemented using~$call$.}
+    \label{fig:2:prolog:sum1}
+  \end{boxfig}
+  Each leaf of the tree ends in failure since~\literal{compose} is
+  defined for only four arguments, rather than five.  The crucial
+  point is that~\literal{compose(add,add(1))} should return a
+  predicate as a result that can then be applied to the correct number
+  of arguments.
+\end{example}
+
+The main competitor to the~\literal{call} primitive for supporting
+higher-order programming is the~\literal{apply} primitive, detailed
+next.  The~\literal{apply} literal addresses the problem
+with~\literal{call} discussed in Example~\ref{ex:2:call}.
+
+
+
+\subsubsection*{The `apply' primitive in Prolog}
+
+A method of dealing with higher-order programming in Prolog, similar
+to the~\literal{call} primitive above, was suggested by~\cite{War82}
+that used the meta-level predicate~\literal{apply}.  The use
+of~\literal{apply} has recently been championed by~\cite{Naish96} as
+the superior of the two approaches since it provides a more faithful
+analogy of higher-order functional programming than
+does~\literal{call} by allowing predicates to return partially applied
+predicates as results.  The literal~\literal{apply(F,A,G)} takes a
+predicate~\literal{F} as its first argument and attempts to
+evaluate~\literal{F(A,G)}.  When~\literal{F(A,G)} is a first-order
+term, the behaviour of~\literal{apply} and~\literal{call} are
+identical. However, if~\literal{F(A,G)} remains partially applied,
+\literal{apply} binds~\literal{G} instead to an appropriate
+representation of~\literal{F(A)}.
+
+Occurrences of~\literal{call} in a program can be replaced
+by~\literal{apply}, though applications of~\literal{apply} must be
+cascaded to replace uses of~\literal{call} that have more than three
+arguments.  The central technique is to use currying to pass each
+argument in turn to the higher-order predicate, until it is fully
+applied.  In particular, $n-2$ occurrences of~\literal{apply} are
+necessary to replace a single use of~\literal{call} with~$n$
+arguments.  Although generally more occurrences of~\literal{apply}
+must appear in the body of a clause than with~\literal{call}, the
+trade-off is that the resulting programs behave in a manner similar to
+analogous functional programs.  Let us illustrate with an example.
+
+\begin{example}
+  Using~\literal{apply}, we can recast the definitions
+  of~\literal{foldr} and~\literal{compose} as follows:
+\begin{prolog}
+foldr(F,C,\nil,C).
+foldr(F,C,[A|X],B) :- foldr(F,C,X,D), apply(F,A,G), apply(G,D,B).
+
+compose(R,S,A,C) :- apply(S,A,B), apply(R,B,C).
+\end{prolog}
+  Using these new definitions, query~(\ref{query:2:prolog:sum}) can be
+  successfully executed, producing the answer~\literal{A=2}.  To
+  illustrate the reason for this, consider the corresponding SLD-tree
+  shown in Figure~\ref{fig:2:prolog:sum2}.
+  \begin{boxfig}
+    \vskip2ex
+    \begin{center}
+      \input{sum2.tex}
+    \end{center}
+    \caption{The SLD-tree for~$\#\If
+      foldr(compose(add,add(1)),0,[1],A)$ implemented using~$apply$.}
+    \label{fig:2:prolog:sum2}
+  \end{boxfig}
+  The node labelled~(*) in the figure can, this time, be successfully
+  executed: the subgoal~\literal{apply(add(1),1,F)} can be executed
+  directly, binding~\literal{F} to the value~\literal{2}.  The next
+  subgoal, \literal{apply(add,F,G)}, is instantiated
+  to~\literal{apply(add,2,G)}, resulting in~\literal{G} being bound to
+  the partially applied literal~\literal{add(2)}.  The final subgoal
+  becomes~\literal{apply(add(2),0,A)} which can be evaluated directly
+  to produce the final answer~\literal{A=2}.
+\end{example}
+
+
+
+\subsection{The limitations of SLD-resolution}
+\label{section:2:SLDlimits}
+
+The previous section demonstrated that Prolog can support a
+compositional style of programming at the syntactic level, albeit a
+little obtrusively.  However, syntax is only one component of the
+desiderata that characterises the ability of a language to support
+compositionality.  The proof of the pudding lies in the successful
+execution and termination of relational programs.  Unfortunately, the
+resolution strategy adopted by Prolog exhibits intrinsic deficiencies
+when executing relational programs and we discuss them in the
+remainder of this section.
+
+Most implementations of logic programming languages, whose
+computational model is based on SLD-resolution, employ a left-to-right
+(or depth-first) computation rule.  So, for the
+goal~\goal{A_1,\dots,A_n}, the leftmost literal~\literal{A_1} is
+always selected at each resolution step and any introduced literals
+take its place.  However, the search for an SLD-refutation can
+sometimes be substantially more difficult, often resulting in
+non-termination, when using a left-to-right computation rule than some
+other one.  The following example demonstrates this phenomenon.
+
+\begin{example}
+  \label{ex:2:append}
+  Consider the following standard definition in a logic language of
+  the predicate~\literal{append} that concatenates two lists:
+\begin{prolog}
+append nil Y Y :- .
+append (A:X) Y (A:Z) :- append X Y Z.
+\end{prolog}
+  Furthermore, consider the following query:
+\begin{query}
+\label{query:2:append:unfair}
+# :- append X Y Z, append X Y (a:nil).
+\end{query}
+  The left-to-right computation rule of Prolog effectively enumerates
+  all lists~\literal{X} and~\literal{Y} which, when concatenated,
+  form~\literal{Z}, and then checks each of them to see if~\literal{X}
+  and~\literal{Y} concatenate to form the list~\literal{a:nil}.  The
+  SLD-tree for this query, depicted in
+  Figure~\ref{fig:2:append:unfair}, illustrates that the resolution is
+  infinite since there are an infinite number of such
+  lists~\literal{X}, \literal{Y}, and~\literal{Z}.
+\end{example}
+
+\begin{boxfig}
+  \vskip2ex
+  \hskip-2em\input{append-unfair.tex}
+  \caption{The SLD-tree for~$\#\If append~X~Y~Z,append~X~Y~(a:nil)$.}
+  \label{fig:2:append:unfair}
+\end{boxfig}
+
+By initially selecting the rightmost literal
+in~(\ref{query:2:append:unfair}), only two possibilities
+for~\literal{X} and~\literal{Y} would be enumerated, therefore
+dramatically reducing the search required before discovering all
+SLD-refutations and terminating.  In fact, the use of a left-to-right
+computation rule means that SLD-resolution can be incomplete, in a
+practical sense, when searching for a proof of a goal.  Despite the
+limitations of the left-to-right computation rule, it remains
+predominant in logic programming owing almost entirely to the ease of
+its implementation and the fact that programmers can write more
+efficient programs once educated about the order of evaluation.
+
+Although ostensibly pathological in nature, queries
+like~(\ref{query:2:append:unfair})---where infinite subgoals occur
+before finite ones in a goal---arise remarkably often in compositional
+programs.  Therefore, the combination of a left-to-right computation
+rule and depth-first search is unsuitable for supporting compositional
+logic programs.  Nevertheless, resolution and unification naturally
+capture the desirable feature of nondeterminism prevalent in
+compositional programs.
+
+In the following section, we turn our attention to the higher-order
+logic programming language~\lprolog~\cite{NM88} whose resolution
+strategy is similar to that of Prolog's but adopts a more
+sophisticated representation of terms and, consequently, a more
+elaborate unification algorithm.  Again, \lprolog{} utilises the
+left-to-right computation rule and, therefore, inherits the same
+problems with termination of compositional programs.  However, a
+partial solution to this problem is illustrated that relies on an
+extra-logical primitive and could be equally be implemented for
+Prolog.
+
+
+\section{Higher-order logic programming languages}
+\label{section:2:holp}
+
+Higher-order logic languages~\cite{NM98,Qia94,Pre94} appear to satisfy
+immediately at least some of the desiderata for compositional
+languages.  In particular, languages like~\lprolog~\cite{NM88} employ
+a higher-order logic as their semantic basis which provides natural
+support for the usual syntactic higher-order constructs---currying and
+passing predicates as arguments to other predicates---pervasive in
+compositional programs.
+
+In this chapter, we give an introduction to \lprolog, describing the
+higher-order terms employed and the programming benefits associated
+with them.  We then discuss the process of higher-order
+unification---fundamental to the computation of programs
+in~\lprolog---and present several examples that illustrate the
+computation of higher-order unifiers.  Beyond that, we complete the
+analysis of \lprolog{} against the desiderata for a compositional
+language by implementing the relational language Ruby, from
+Section~\ref{section:1:ruby}.  However, \lprolog{} retains the
+left-to-right computation rule and so suffers the same termination
+problems as Prolog when executing compositional programs.  Despite
+this clear shortcoming in terms of compositionality, this section
+demonstrates that~\lprolog{} supports a partial solution to the problem
+of termination for compositional programs, at least for the Ruby
+implementation.
+
+
+
+\subsection{Terms of the language}
+
+The notion of higher-order logic programming is captured using a
+generalisation of definite clauses~\cite{NM98}.  The terms of these
+clauses are described in a higher-order logic, Church's simple theory
+of types~\cite{Chu40} in the case of~\lprolog, and a degree of
+familiarity with this is assumed in the current section, especially
+with the typing of terms.  Basically, the terms are~$\lambda$-terms
+which, informally, have the concrete syntax~$\lambda
+x_1,\dots,x_n.A_1,\dots,A_m$, for~$n,m\geq0$.  Here, the variables
+$x_1\ldots x_n$ form the~\emph{binder} of the term---often abbreviated
+to~$\vec{x}$---and~$A_1,\dots,A_m$ are the terms of its~\emph{body}.
+The usual meanings of abstraction and application of $\lambda$-terms
+are given next.
+
+\begin{definition}[$\lambda$-conversion]
+  Let~$S$ and~$T$ be~$\lambda$-terms.  The process
+  of~\emph{$\lambda$-conversion}, which shows how to convert one
+  $\lambda$-term to another, is given as the reflexive, transitive
+  closure of the following rules:
+  \begin{align*}
+    \lambda x.T     &~~\text{$\lambda$-converts to}~~ \lambda y.T[\single xy], 
+     \text{provided $y\notin\fn{fv}(T)$}     
+      &&\text{$\alpha$-conversion}\\
+    (\lambda x.T)~S &~~\text{$\lambda$-converts to}~~ T[\single xS]   
+      &&\text{$\beta$-conversion}\\
+    \lambda x.T~x   &~~\text{$\lambda$-converts to}~~ T, 
+     \text{provided $x\notin\fn{fv}(T)$}
+      &&\text{$\eta$-conversion}
+  \end{align*}
+  The function~`\fn{fv}' returns the set of free variables in
+  a~$\lambda$-term.  The expression~$T[\single xS]$ substitutes~$S$
+  for the free occurrences of~$x$ in~$T$, ensuring that any bound
+  variables in~$T$ are renamed to avoid the capture of any free
+  variables in~$S$.
+\end{definition}
+
+With respect to the rules of~$\lambda$-conversion, the equality of
+two~$\lambda$-terms~$S$ and~$T$ is defined as follows:
+\begin{equation*}
+  S=T~~\equiv~~S~\lambda\text{-converts to}~T \text{ or } T~\lambda\text{-converts to}~S
+\end{equation*}
+A $\lambda$-term is said to be in~\emph{normal form} if it can be
+written as~$\lambda\vec{x}.P~A_1~\ldots~A_n$, where~$n\geq0$, $P$ is a
+constant or variable of type~$\alpha_1->\dots\alpha_n->\beta$
+with~$\beta$ being of non-functional type, and each~$A_i$ is a term
+that can be written in a similar way.  A term can be rewritten to this
+form by performing all applicable~$\beta$-conversions, and also by
+applying the~$\eta$-conversion rule in the reverse direction, known
+as~$\eta$\emph{-expansion}, to supply explicitly all arguments to
+terms of functional type.
+
+Functions in~\lprolog{} are irreducible constants used to construct
+data types and have no equational definition in a program.
+Consequently, a~$\lambda$-term in~\lprolog{} is evaluated using only
+the rules of $\lambda$-conversion rather than the usual rewriting
+found in functional programming where free variables are replaced by
+the right hand side of an appropriate equation defined in the program.
+The benefit of restricting $\beta$-conversion to encode only the most
+basic form of substitution is that unification can be used to
+determine the actual~\emph{value} of a function variable.
+
+To illustrate this important deviation from functional programming, let
+us define a procedure~$mapf$ that takes a function as its first
+argument, and applies it to each element of its second argument.
+\begin{prolog}
+mapf F nil nil :- .
+mapf F (A:X) ((F A):Y) :- mapf F X Y .
+\end{prolog}
+From this definition and assuming~`+' is some predefined constructor
+function, we can query
+\begin{query}
+\label{query:2:mapf}
+# :- mapf F (1:2:3:nil) (1+1:2+1:3+1:nil) .
+\end{query}
+This query succeeds in~\lprolog{} with~$F$ bound to~$\lambda x.x+1$.
+Here, the binding for~$F$ is determined from the rule
+for~$\beta$-conversion which constructs an appropriate~$\lambda$-term.
+Finding values of this kind for higher-order variables depends
+critically on the aforementioned weakened form of function evaluation.
+
+On the other hand, predicates in~\lprolog{} embody the `real'
+evaluation phases in a program since it is they that are defined by
+clauses in the program.  For example, consider the analogy of~$mapf$
+that instead takes a predicate as an argument:
+\begin{prolog}
+map P nil nil :- .
+map P (A:X) (B:Y) :- P A B, map P X Y .
+\end{prolog}
+and the predicate
+\begin{prolog}
+succ M (M+1) :- .
+\end{prolog}
+Then, the query 
+\begin{query}
+\label{query:2:map}
+# :- map P (1:2:3:nil) (1+1:2+1:3+1:nil) .
+\end{query}
+attempts to enumerate possible~\emph{predicative} bindings for~$P$,
+rather than functional ones as in~(\ref{query:2:mapf}).  Possible
+solutions could be~$P = \lambda xy.succ~x~y$, $P = \lambda
+xy.succ~x~Z, succ~x~y$, and so on.  In fact, since an infinite number
+of predicates could be generated to solve such a query, it seems
+reasonable to limit the positions that a predicate variable can
+occupy.
+
+With reference to a clause of the form~$A\If G$, there are four
+alternative locations that a predicate variable  can occupy in a
+definite clause: (1)~the head of the atomic formula~$A$; (2)~an
+argument position of the atomic formula $A$; (3)~the head of an atomic
+goal formula in $G$; (4)~an argument position of an atomic goal
+formula in $G$.  These four locations, labelled correspondingly, are
+illustrated in the following example clause:
+\begin{equation*}
+  \vbox{\hbox to .6cm{\hfil$1$}\hbox to .6cm{\hfil$\downarrow$}
+    \hbox{$map$}}
+  ~\vbox{\hbox{\hfil$2$}\hbox{\hfil$\downarrow$}\hbox{$P$}}~(A:X)~(B:Y)\If 
+  \vbox{\hbox{\hfil$3$}\hbox{\hfil$\downarrow$}\hbox{$P$}}~A~B, 
+  map~\vbox{\hbox{\hfil$4$}\hbox{\hfil$\downarrow$}\hbox{$P$}}%
+  ~X~Y.
+\end{equation*}
+
+Only~(1) seems an unrealistic location for a predicate variable since
+the clause would be anonymous.  Therefore, predicate variables are
+prohibited from assuming such positions.  Despite this, predicate
+variables can still occupy such positions in goal queries, i.e.,
+position~3.  Therefore, queries such as~(\ref{query:2:map}) remain
+legitimate.  The reason for permitting such queries---even though, by
+themselves, they cannot be expected to enumerate meaningful
+solutions---is that they can be coerced into providing meaningful
+bindings for predicate variables by constraints imposed by other
+conjuncts in the goal; such techniques depend upon the left-to-right
+computation rule employed by~\lprolog{} and prove valuable in
+meta-programming~\cite{NM98} but we will make no use of such
+techniques in what follows.
+
+
+
+\subsection{Higher-order unification}
+\label{section:2:hounify}
+
+As in first-order logic, the notion of computation in higher-order
+logic corresponds to solving a query with respect to a given program
+by a process of resolution.  The main difference between first-order
+and higher-order logic languages is that unification in higher-order
+languages is performed over~$\lambda$-terms where the equality between
+these terms is based on the rules of~$\lambda$-conversion, rather than
+on Clark's axioms of equality~\cite{Llo87}, i.e., syntactic equality
+of terms.  In particular, the problem of unifying two $\lambda$-terms
+is equivalent to unifying their normal forms.  In the remainder of
+this section we describe the process of~\emph{higher-order
+  unification}, i.e., the unification of~$\lambda$-terms.  These
+$\lambda$-terms are assumed to be simply typed~\cite{Chu40}.
+
+Unification aims to determine whether an arbitrary disagreement set
+has any unifiers and, if so, to provide one such unifier.  In a
+higher-order setting, finding a unifier for an arbitrary disagreement
+set of simply typed $\lambda$-terms is undecidable~\cite{Hue73}.
+Moreover, a unifiable disagreement set may not have a most general
+unifier.  Despite these problems, \cite{Hue75} developed a sound and
+complete method of finding unifiers for arbitrary disagreement sets.
+By sound, we mean that any substitution computed for a disagreement
+set by the procedure is a unifier for it, and, by complete, we mean
+that a unifier is returned for a disagreement set if one exists.  In
+the case where a unifier does not exist for a disagreement set,
+however, the procedure may not terminate.  For a strictly first-order
+disagreement set, the procedure always returns the most general
+unifier.
+
+The algorithm hinges upon the observation that, for some disagreement
+sets, it is relatively straightforward to discover at least one
+unifier for the set or to establish that it is not unifiable.  The
+unification procedure uses an iterative application of two functions
+in an attempt to transform a disagreement set to one where the above
+determination can be made.  The following lemma, due to~\cite{Hue75},
+provides the basis for the first of these functions.  The
+notation~\unifiers{D} denotes the set of unifiers for a disagreement
+set~$D$ and, for a literal~$A$, if the head of~$A$ is other than a
+variable we say that~$A$ is~\emph{rigid} otherwise we say~$A$
+is~\emph{flexible}.
+
+\begin{lemma}
+  \label{lemma:2:simplify}
+  Let $s=\lambda\vec{x}.f~A_1~\ldots~A_n$
+  and~$t=\lambda\vec{x}.g~B_1~\ldots~B_m$ be two rigid, simply typed
+  $\lambda$-terms in normal form with the same type.  Then
+  $\phi\in\unifiers{\set{(s,t)}}$ if and only if $f=g$, which implies
+  that~$n=m$, and~$\phi\in\unifiers{\set{(\lambda\vec{x}.A_i,
+      \lambda\vec{x}.B_i)~|~1\leq i\leq n}}$.
+\end{lemma}
+
+The lemma above suggests that we can either determine whether no
+unifiers exist for a disagreement set~$D$ or that we can reduce the
+problem to finding unifiers for the arguments of each pair in~$D$.
+For two arbitrary $\lambda$-terms, we use $\alpha$-conversion to
+ensure they have identical binders.  From the lemma, we construct the
+function~$simplify$, whose definition follows.
+
+\begin{definition}[Simplify]
+  Let~$D$ be a disagreement set.  The function~$simplify$, depicted
+  in Figure~\ref{fig:2:simplify}, transforms~$D$ into either the
+  symbol~`fail' if~$D$ does not have a unifier, or a new disagreement
+  set consisting solely of flexible-flexible or flexible-rigid pairs.
+\end{definition}
+
+The first stage in computing the unifiers for a disagreement set~$D$
+involves evaluating~$simplify~D$.  If the result is~`fail' then no
+unifiers exist for~$D$.  Alternatively, if the result is an empty set,
+or a set consisting only of flexible-flexible pairs, then at least one
+trivial unifier can be found for~$D$.  However, more work needs to be
+performed if the new set contains any flexible-rigid pairs.  For such
+a pair, we fabricate substitutions that attempt to make the heads of
+the two terms identical.  The function~$match$ undertakes this task.
+
+\begin{definition}[Match]
+  Let $s$ be a flexible term and~$t$ a rigid term, both in normal form
+  with the same type.  The function~$match$ takes~$(s,t)$ to a set of
+  substitutions and is defined in Figure~\ref{fig:2:match}.
+\end{definition}
+
+\begin{boxfig}
+  \addtolength\textheight{-15.31131pt}
+  \vbox to\textheight{
+    \vfill
+  \begin{gather*}
+    simplify~D=\\
+    \quad\text{let $D'=\emptyset$}\\
+    \quad\text{while $D\neq\emptyset$ do}\\
+    \qquad\text{let $D''\cup\set{(s,t)}=D$ and $D:=D''$}\\
+    \qquad
+    \begin{aligned}
+      \text{if }&{}flexible~s\longrightarrow D':=D'\cup\set{(s,t)}\\
+      \choice\ ~&{}flexible~t\longrightarrow D':=D'\cup\set{(t,s)}\\
+      \choice\ ~&\text{otherwise}\longrightarrow\\
+      &\quad
+      \begin{gathered}
+        \text{let $s=\lambda\vec{x}.f~A_1~\dots~A_n$ %
+          and $t=\lambda\vec{x}.g~B_1~\dots~B_m$ be in normal form}\\
+        \begin{aligned}
+          \text{if }&{}f\neq g\longrightarrow \text{return fail}\\
+          \choice\ ~&\text{otherwise}\longrightarrow%
+          D:=D\cup\set{(\lambda\vec{x}.A_i,\lambda\vec{x}.B_i)~|~1\leq i\leq n}\\
+          \text{fi }&
+        \end{aligned}
+      \end{gathered}\\
+      \text{fi }&
+    \end{aligned}\\
+    \quad\text{od}\\
+    \quad\text{return $D'$}
+  \end{gather*}
+  \caption{The function~$simplify$.}
+  \label{fig:2:simplify}
+  \rule{\textwidth}{.25mm}
+%
+\vfill
+%
+  \begin{gather*}
+    match~(s,t)= \\
+    \quad\text{let $s=\lambda\vec{x}.F~A_1~\ldots~A_n$ and
+      $t=\lambda\vec{x}.{G~B_1~\ldots~B_m}$ and
+      $S=\emptyset$}\\
+    \quad\text{let $F:\alpha_1->\cdots->\alpha_n->\beta$ where~$\beta$
+      is primitive}\\
+    \quad
+    \begin{aligned}
+      \text{if }&{}G\notin\vec{x}\longrightarrow\\
+      &\quad\text{let $w_1,\dots,w_n$ and $H_1,\dots,H_m$ be fresh variables}\\
+      &\quad S:=S\cup\set{(F,\lambda
+        w_1,\dots,w_n.G~(H_1~w_1~\dots~w_n)~\dots~(H_m~w_1~\dots~w_n))}\\ 
+      \text{fi }&
+    \end{aligned}\\
+    \quad\text{for $i=1$ to $n$ do}\\
+    \qquad
+    \begin{aligned}
+      \text{if }&\alpha_i=\gamma_1->\cdots->\gamma_k->\beta \longrightarrow\\
+      &\quad\text{let $w_1,\dots,w_n$ and $H_1,\dots,H_k$ be fresh variables}\\
+      &\quad S:=S\cup\set{(F,\lambda w_1,\dots,w_n.w_i~(H_1~w_1~\dots~w_n)~\dots~(H_k~w_1~\dots~w_n))}\\
+      \text{fi }&
+    \end{aligned}\\
+    \quad\text{od}\\
+    \quad\text{return $S$}
+  \end{gather*}
+  \caption{The function~$match$.}
+  \label{fig:2:match}}
+\end{boxfig}
+
+The role of~$match$ is to determine a set of substitutions, each
+substitution forming a partial unifier, for the pair of terms and,
+hence, bring the search for a complete unifier closer to a solution.
+The function~$match$ makes essential use of type information to
+determine the number of arguments each higher-order term requires.
+The following lemma, due to \cite{Hue75}, states that~$match$
+achieves this goal.
+
+\begin{lemma}
+  Let $s$ be a flexible term and~$t$ be a rigid term where both terms have
+  the same type and are in normal form.  If there exists a substitution
+  $\phi\in\unifiers{\set{(s,t)}}$ then there exists a substitution
+  $\psi\in match~(s,t)$ such that~$\phi=\sigma\comp\psi$, for some
+  substitution~$\sigma$.
+\end{lemma}
+
+The functions~$simplify$ and~$match$ provide the necessary machinery
+to describe a unification algorithm for two~$\lambda$-terms based on
+an iterative use of them.  The resulting function, $unify$, is shown
+in Figure~\ref{fig:2:lambdaunify}.  Notice that the algorithm
+for~$unify$ is nondeterministic in two places.  The first is the
+selection of a pair from~$D$ and the second is the choice of
+substitution~$\psi$.  All such choices should be explored in an actual
+implementation of~$unify$.
+
+\begin{boxfig}
+  \begin{gather*}
+    unify~u~v=\\
+    \quad\text{let $D:=simplify~\set{(u,v)}$, $\phi:=\iota$ $ok={\rm false}$}\\
+    \quad\text{while }ok\text{ and }D\ne\emptyset\text{ do}\\
+    \qquad\text{let }D'\cup\set{(s,t)}=D\\
+    \quad\qquad
+    \begin{aligned}
+      \text{if }&{}match~(s,t)=\emptyset\longrightarrow ok:={\rm false}\\
+      \choice\ ~&\text{otherwise}\longrightarrow\\
+      &\quad\text{let $\psi\in match~(s,t)$}\\
+      &\quad D:=simplify~(D'[\psi]),\phi:=\psi\comp\phi\\
+      \text{fi }&
+    \end{aligned}\\
+    \quad\text{od}\\
+    \quad
+    \begin{aligned}[t]
+      \text{if } &ok\longrightarrow\text{Just }\phi\\
+      \choice\ ~ &\text{otherwise}\longrightarrow\text{Nothing}\\
+      \text{fi }&
+    \end{aligned}
+  \end{gather*}
+  \caption{The unification algorithm for two $\lambda$-terms.}
+  \label{fig:2:lambdaunify}
+\end{boxfig}
+
+
+
+\subsubsection*{Example higher-order unifications}
+
+In this section, we step through two examples to illustrate the
+computation of higher-order unifiers.  For the first example, consider
+the computation of~$unify~(g~(F~1)~(F~2))~(g~1~2)$ where the
+variable~$F$ has type~$nat->nat$ (assuming that~$nat$ is already
+declared as the type of natural numbers).  We begin by generating the
+disagreement set
+\begin{equation*}
+  D=\set{(F~1,1),(F~2,2)}
+\end{equation*}
+according to the algorithm of Figure~\ref{fig:2:lambdaunify}.  Next,
+we select either of the flexible-rigid terms in~$D$, using~$match$ to
+generate a set of substitutions.  Suppose we choose the first pair and
+compute
+\begin{equation}
+  \label{eq:2:unifs1}
+  match~(F~1,1) = \set{\single{F}{\lambda w.1}, \single{F}{\lambda w.w}}
+\end{equation}
+of possible substitutions.  Here, we note that the argument~$1$ to~$F$
+is of type~$nat$.  Consequently, variable~$w$ in the generated
+$\lambda$-abstraction~$\lambda w.w$ is a first-order variable and is,
+therefore, bereft of any arguments in the body.
+
+We may arbitrarily select either of these substitutions to apply in
+the remainder of the unification step.  By
+choosing~$\phi=\set{\single{F}{\lambda w.1}}$, we generate the new
+disagreement set
+\begin{equation*}
+  D_1=D[\phi]=\set{((\lambda w.1)~1,1),((\lambda w.1)~2,2)}.
+\end{equation*}
+We can simplify~$D_1$ by~$\beta$-converting the first component of
+each pair, resulting in the set
+\begin{equation*}
+  D_1=\set{(1,1),(1,2)}.
+\end{equation*}
+To complete the unification step we call~$simplify~D_1$ which fails in
+this instance since the rigid-rigid pair~$(1,2)$ cannot be unified.
+At this stage, we backtrack and choose the alternative
+substitution~$\phi=\set{\single{F}{\lambda w.w}}$
+from~(\ref{eq:2:unifs1}).  This time, we obtain the disagreement
+set
+\begin{equation*}
+  D_2=D[\phi]=\set{((\lambda w.w)~1,1), ((\lambda w.w)~2,2)}
+\end{equation*}
+which, by $\beta$-converting each pair, reduces to
+\begin{equation*}
+  D_2=\set{(1,1), (2,2)}.
+\end{equation*}
+The call to~$simplify~D_2$ succeeds and returns~$D_2$ unchanged.
+The unifier for~$D$ is, therefore, the
+substitution~$\set{\single{F}{\lambda w.w}}$.
+
+A more involved example is to determine the unifier for the
+terms~$g~(F~1)$ and~$g~(2+1)$, for variable~$F:nat->nat$ and~`+' a
+constructor.  The initial disagreement set is constructed using
+\begin{equation*}
+  simplify~\set{(g~(F~1),g~(2+1))}=\set{(F~1,2+1)}
+\end{equation*}
+and we next compute
+\begin{equation}
+  \label{eq:2:unifs2}
+  match~(F~1,2+1)=\set{\single{F}{\lambda
+  w.(H_1~w)+(H_2~w)},\single{F}{\lambda w.w}}
+\end{equation}
+from the algorithm of Figure~\ref{fig:2:match}.  The second of
+these substitutions, $\psi=\single{F}{\lambda w.w}$, produces
+\begin{equation*}
+  D_1 = D[\psi]=\set{((\lambda w.w)~1, 2+1)}
+\end{equation*}
+and, by a single~$\beta$-conversion, we obtain
+\begin{equation*}
+  D_1=\set{(1,2+1)}.
+\end{equation*}
+Here, $simplify~D_1$ fails since~$1$ and~$2+1$ are not unifiable.  On
+backtracking to the substitution~$\phi_1=\set{\single{F}{\lambda
+    w.(H_1~w)+(H_2~w)}}$ in~(\ref{eq:2:unifs2}), we produce the set
+\begin{equation*}
+  D_2 = D_1[\phi_1]= \set{((\lambda w.(H_1~w)+(H_2~w))~1,2+1)}
+\end{equation*}
+which $\beta$-converts to
+\begin{equation*}
+  D_2=\set{((H_1~1)+(H_2~1), 2+1)}.
+\end{equation*}
+Since~$((H_1~1)+(H_2~1),2+1)$ is a rigid-rigid pair, we derive
+\begin{equation*}
+  D_3=simplify~D_2=\set{(H_1~1,2), (H_2~1, 1)}.
+\end{equation*}
+Therefore, $simplify$ reduces the problem of finding unifiers for the
+two terms in~$D_2$ to that of finding unifiers for their arguments.
+We now repetitiously perform a unification step on either of the pairs
+in~$D_3$.  The first pair results in the substitutions
+\begin{equation}
+  \label{eq:2:unifs3}
+  match~(H_1~1,2)=\set{\single{H_1}{\lambda v.2},\single{H_1}{\lambda v.v}}.
+\end{equation}
+However, the second substitution~$\set{\single{H_1}{\lambda v.v}}$ is
+inappropriate since
+\begin{derivation}
+  \given{simplify~(\set{(H_1~1,2), (H_2~1,1)}[\single{H_1}{\lambda v.v}])}
+  \step[application of substitution]
+    {simplify~\set{((\lambda v.v)~1,2),  (H_2~1,1)}}
+  \step[$\beta$-conversion]
+    {simplify~\set{(1,2), (H_2~1,1)}}
+  \result[application of $simplify$]
+    {{\rm fail}}.
+\end{derivation}
+Therefore, we choose the other
+substitution~$\phi_2=\set{\single{H_1}{\lambda v.2}}$
+from~(\ref{eq:2:unifs3}), and, in a similar fashion as above,
+derive 
+\begin{equation*}
+  D_3 = \set{(2,2), (H_2~1,1)}.
+\end{equation*}
+Selecting the second pair, we obtain the set of substitutions
+\begin{equation*}
+  match~(H_2~1,1)=\set{\single{H_2}{\lambda u.1},\single{H_2}{\lambda u.u}}.
+\end{equation*}
+This time, either choice of substitution is suitable.  Suppose we
+choose~$\phi_3=\set{\single{H_2}{\lambda u.u}}$.  We derive
+\begin{derivation}
+  \given{simplify~(\set{(2,2), (H_2~1,1)}[{\single{H_2}{\lambda u.u}}])}
+  \step[application of substitution]
+    {simplify~\set{(2,2), ((\lambda u.u)~1, 1)}}
+  \step[$\beta$-conversion]
+    {simplify~\set{(2,2), (1,1)}}
+  \result[application of $simplify$]
+    {\emptyset}.
+\end{derivation}
+We are done and the unifier of~$D$ is obtained from the composition of
+each substitution in the computation, i.e.,
+\begin{derivation}
+  \given{\phi_3\comp\phi_2\comp\phi_1}
+  \step[definitions]{
+    \set{\single{H_2}{\lambda u.u}}\comp
+    \set{\single{H_1}{\lambda v.2}}\comp
+    \set{\single{F}{\lambda w.(H_1~w)+(H_2~w)}}}
+  \step[composition of substitutions]{
+    \set{\single{F}{\lambda w.((\lambda v.2)~w) + ((\lambda u.u)~w)}}}
+  \result[two~$\beta$-conversions]{
+    \set{\single{F}{\lambda w.2+w}}.}
+\end{derivation}
+
+
+
+\subsection{An implementation of Ruby in \lprolog}
+\label{section:2:lprolog}
+
+The higher-order logic that underpins~\lprolog{} allows compositional
+programs to be written naturally without the extra-logical annotations
+necessary in its first-order counterparts.  However, \lprolog{}
+deviates markedly from existing practice by adopting higher-order
+unification, a process which is undecidable in general.  Moreover,
+\lprolog{} also employs the left-to-right computation rule which was
+identified in Section~\ref{section:2:SLDlimits} as prohibitive for the
+support of compositionality.
+
+In this section, we present an implementation of Ruby
+(Section~\ref{section:1:ruby}) in~\lprolog{} which demonstrates that
+Ruby specifications translate naturally into~\lprolog{} programs and
+attempts to overcome the problem of the left-to-right computation
+rule.  The former objective is unsurprising since the compositional
+language of Chapter~\ref{chapter:1} adopted a similar syntax to that
+of~\lprolog.  Therefore, in this section we concentrate on the novel
+aspects of the Ruby implementation.  In Section~\ref{section:2:lml},
+we reviewed an existing implementation of the functional subset of
+Ruby; here, we show how a~\lprolog{} implementation of Ruby
+encompasses the full specification component of Ruby.  No familiarity
+with~\lprolog{} is assumed in the discussion.
+
+The language~\lprolog{} is polymorphically typed and is curried in the
+same sense as in many functional programming languages like Haskell.
+Type signatures are mandatory for all function and predicate symbols.
+Type variables in~\lprolog{} are denoted by identifiers beginning with
+an upper case letter.  The type of propositions, i.e., truth values or
+booleans, is the special type~`\literal{o}' and, consequently, the
+type signature of a predicate in~\lprolog{} always terminates with
+this type.  Thus, functions (or constructors) can be distinguished
+from predicates by their types.
+
+The pair data type can be defined in~\lprolog{} using the following
+program:
+\begin{prolog}
+\kw{kind} pair \kw{type}->\kw{type}->\kw{type}.
+\kw{type} pair A->B->(pair~A~B).
+\end{prolog}
+The~`\kw{kind}' operator introduces a new type constructor of arity
+one less than the number of occurrences of the keyword~`\kw{type}' in
+the declaration.  In the case above, \literal{pair} constructs a pair
+from two argument types.  The type of function and predicate symbols
+are declared via a~`\kw{type}' declaration.  In the program above, the
+constructor function~\literal{pair} takes two arguments of
+type~\literal{A} and~\literal{B}, and returns a value of
+type~\literal{pair A B}.
+
+The following~\lprolog{} program declares the data type~\literal{nat}
+of Peano natural numbers:
+\begin{prolog}
+\kw{kind} nat \kw{type}.
+\kw{type} 0 nat.
+\kw{type} s nat->nat.
+\end{prolog}
+Natural numbers are thus represented by~\literal{0}, \literal{s 0},
+\literal{s (s 0)}, and so on, although we will abbreviate such
+expressions to actual integers in what follows.  With the declaration
+of naturals above, the addition of natural numbers can be defined in
+Ruby as follows.
+\begin{prolog}
+\kw{type} add (pair nat nat)->nat->o.
+
+add (pair 0 N) N .
+add (pair (s M) N) (s K) :- add (pair M N) K.
+\end{prolog}
+In addition to pairs and natural numbers, an implementation of Ruby
+in~\lprolog{} requires the following declaration of lists:
+\begin{prolog}
+\kw{kind} list \kw{type}->\kw{type}.
+\kw{type} nil list A.
+\kw{type} : A->(list A)->(list A) .
+\end{prolog}
+where~\literal{nil} denotes the empty list and~`\literal{:}'
+denotes infix~cons.  The function symbol~`:' takes two arguments, one
+of type~$A$ and the other of type~$list~A$, and returns a result of
+type~\literal{list A}.
+
+An attractive aspect of using~\lprolog{} to implement Ruby is the ease
+with which Ruby operators translate into~\lprolog{} programs; the
+higher-order functions translate almost identically from their
+abstract Ruby definitions to their corresponding implementations
+in~\lprolog.  Consequently, the~\lprolog{} implementation of Ruby is
+almost identical to that of~Section~\ref{section:1:ruby}.  The only,
+yet significant, difference is that the implementation of Ruby
+in~\lprolog{} depends critically on the use of an extra-logical
+primitive~\literal{flex:A->o} that succeeds if its argument is a
+variable.  The use of~\literal{flex} attempts to overcome the inherent
+problem of the left-to-right computation rule adopted in~\lprolog.
+Recall from Section~\ref{section:2:SLDlimits} that a left-to-right
+computation rule adversely affects the ability to run predicates ``in
+reverse,'' i.e., solving for variables in either the range or domain
+positions of a predicate.  Such behaviour is vital to satisfy the
+requirement that each relation in Ruby has a well defined converse.
+
+The fundamental Ruby primitive of sequential composition is directly
+affected by the problematic behaviour of the computation rule.  To see
+why, consider the following naive implementation of sequential
+composition in \lprolog:
+\begin{prolog}
+\kw{type} comp (A->B->o)->(B->C->o)->A->C->o.
+comp R S A C :- R A B, S B C.
+\end{prolog}
+Consider the following query:
+\begin{prolog}
+# :- comp add (conv add) A (pair 1 1) .
+\end{prolog}
+After one resolution step, it produces the resolvent
+\begin{query}
+\label{query:2:add}
+# :- add A B, conv add B (pair 1 1) .
+\end{query}
+In the subsequent resolution step, the left-to-right computation rule
+of \lprolog{} selects the literal~\literal{add A B} which can be
+satisfied in an infinite number of ways.  Consequently, the resolution
+of~(\ref{query:2:add}) enters an infinite loop.  However, the
+literal~\literal{conv add B (pair 1 1)} can be satisfied in only one
+way, namely by binding~\literal{B} to~2, which when applied
+to~\literal{add A B} results in the literal~\literal{add A 2} whose
+resolution is finite.  Thus, the evaluation of~(\ref{query:2:add}) can
+be made to terminate by selecting the second literal for resolution
+instead of the first one.  As discussed in
+Section~\ref{section:2:desiderata}, one criterion for a compositional
+language is that its termination behaviour should not depend upon the
+order in which relations are composed; so, for a language
+like~\lprolog{} to support a compositional style of programming, we
+must avoid selecting infinite literals over finite ones.
+
+A solution to this problem in~\lprolog{} is relatively straightforward
+although admittedly less declarative than one might prefer: in the
+definition of~\literal{comp}, its third argument~$A$ is checked to see
+whether it is uninstantiated.  If so, the literals in the body
+of~\literal{comp} are resolved in the reverse order to avoid slipping
+into an infinite computation.  The assumption made is that if~$A$ is
+uninstantiated then the final argument~$C$ will be instantiated.  The
+revised implementation of composition is shown in
+Figure~\ref{fig:2:comp}.  The appearance of the cut~`!' in the first
+clause of~\literal{comp} avoids the second clause being attempted
+should the first one fail.  Another point to note is that some type
+obscuring takes place to overcome the fact that a Ruby value comprises
+either a number, a tuple, or a list.  An alternative way of tackling
+this problem is to declare a new type of all possible Ruby values,
+hence, distinguishing each value using constructors.
+
+\begin{boxfig}
+\begin{prolog}
+\kw{kind} anonymous \kw{type}.
+
+\kw{type} comp (A->B->o)->(B->C->o)->A->C->o.
+\kw{type} untype A->anonymous.
+\kw{type} uninstantiated A->o.
+\kw{type} flexible anonymous->o.
+
+comp R S A C :- uninstantiated A, !, S B C, R A B.
+comp R S A C :- R A B, S B C.
+
+uninstantiated A :- flexible (untype A) .
+
+flexible (untype A) :- flex A, !.
+flexible (untype (pair A B)) :- flexible (untype A), flexible (untype B) .
+flexible (untype (A:nil)) :- flexible (untype A), !.
+flexible (untype (A:X)) :- flexible (untype A), flexible (untype X) .
+\end{prolog}
+  \caption{The implementation of sequential composition in
+    \lprolog.}
+  \label{fig:2:comp}
+\end{boxfig}
+
+The implementation of Ruby in~\lprolog{} exhibits pleasing termination
+behaviour when executing the following sorting circuit, originally
+presented in Section~\ref{section:1:ruby}:
+\begin{prolog}
+sort A B :- (wrap comp (conv wrap)) A B.
+sort A B :- (apr comp (snd (conv wrap)) comp 
+         (conv (rdr (conv ((col cmp) comp (conv apr)))))) A B.
+\end{prolog}
+For example, both queries~(\ref{query:1:sort})
+and~(\ref{query:1:convsort}) terminate as desired when using the
+definition of~\literal{comp} in Figure~\ref{fig:2:comp} but fail to
+terminate when using the naive definition.
+
+
+
+\section{Summary}
+\label{section:2:summary}
+
+In this chapter, three existing programming paradigms were examined
+against a collection of criteria to determine how well they supported
+the style of compositional programming proposed in
+Chapter~\ref{chapter:1}.  The criteria encompassed matters of: the
+ease with which high-level specifications can be translated into
+programs of the language; the declarative nature of the resulting
+programs, in particular, that their termination behaviour should not
+depend upon how the program was composed; and, finally, the efficiency
+of the language.
+
+The three paradigms considered were functional, first-order logic, and
+higher-order logic.  Although functional programming allowed
+high-level specifications to be phrased naturally as programs, it was
+able to capture only a subset of the expressiveness required for
+compositional relational programming.  First-order logic programming
+proved to be more expressive than functional programming by naturally
+supporting nondeterminism and program converses.  However, first-order
+logic programming lacked the elegant higher-order programming
+constructs that accompany functional and higher-order logic languages.
+Consequently, specifications often required some syntactic massaging
+during their transformation to programs which resulted in their
+obfuscation.
+
+Whereas Prolog suffers from a cumbersome syntax, \lprolog{} allows the
+natural representation of high-level specifications as programs.  The
+price paid, though, is that \lprolog{} adopts higher-order unification
+which is an undecidable procedure in general.  However, the main
+limitation for supporting compositionality in both these logic
+languages is their use of the inflexible left-to-right computation
+rule which causes many simple compositional programs to fail to
+terminate.  Despite this behaviour, we demonstrated that the problem
+of the left-to-right computation rule in~\lprolog{} can be partially
+solved in an implementation of the relational language, Ruby.  The
+implementation relied on a heuristic method of reordering literals in
+the body of a clause.  Unfortunately, such heuristics fail to
+generalise to arbitrary compositional programs and hinder the
+construction of truly declarative programs.
+
+The exploration of this chapter suggests that logic programming forms
+an appropriate starting point for creating a compositional programming
+language.  The deficiencies of logic programming that must be
+addressed, however, are two-fold: the lack of elegant higher-order
+programming constructs that eliminate the need for extra-logical
+predicates; and, secondly, the need for a computation rule that
+guarantees termination of compositional programs whilst retaining
+their efficient execution.  These issues are addressed in the
+remainder of the thesis.
+

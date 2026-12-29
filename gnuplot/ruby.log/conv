@@ -1,0 +1,20 @@
+#!/bin/tcsh -f
+
+set dirs=(`ls`)
+
+foreach dir ($dirs)
+   set isdir=`filetest -d $dir`
+   if ( $isdir == 0 ) continue
+   cd $dir
+   set pstexs=(*)
+   foreach pstex ($pstexs)
+     set file=($pstex:r)
+     if ( $file != $pstex ) then
+	set root=$file:r
+        set extn=$file:e
+        echo $0:t" moving" $pstex to $root-$extn.$pstex:e
+        mv -f $pstex $root-$extn.$pstex:e
+     endif
+   end
+   cd ..
+end

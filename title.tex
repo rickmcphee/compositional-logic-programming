@@ -1,0 +1,119 @@
+
+\def\mythesis     {Compositional Logic~Programming}
+\def\myname       {Richard McPhee}
+\def\mycollege    {Worcester College}
+\def\mydeclaration{Submitted for the degree of Doctor of Philosophy}
+\def\myterm       {Trinity Term 2000}
+
+\begin{titlepage}
+  \begin{center}
+    \vspace*{20mm}
+    {\Huge  {\bf \mythesis}}                      \\[10ex]
+    {\Large {\bf \myname}}                        \\[2ex]
+    {\Large  \mycollege}                          \\[4ex]
+    {\worcrest}                                   \\
+    \vfill
+    {\it \mydeclaration}                          \\[1ex]
+    {\it \myterm}           
+    \vfill
+    \crest\\[2ex]
+    Oxford University Computing Laboratory \\
+    Programming Research Group
+  \end{center}
+
+  \newpage
+  \pdfbookmark[0]{Abstract}{abs}  %%% additional bookmark for Abstract
+  \begin{center}
+    {\huge  \mythesis}               \\[4ex]
+    {\Large \myname}                 \\[2ex]
+    {\Large \mycollege}              \\[5ex]
+    {\small \mydeclaration}          \\
+    {\small \myterm}           
+  \end{center}
+
+  \begin{abstract}
+    
+    Relational program derivation has gathered momentum over the last
+    decade with the development of many specification logics.
+    However, before such relational specifications can be executed in
+    existing programming languages, they must be carefully phrased to
+    respect the evaluation order of the language.  In turn, this
+    requirement inhibits the rapid prototyping of specifications in a
+    relational notation.  The aim of this thesis is to bridge the gap
+    between the methodology and practice of relational program
+    derivation by realising a compositional style of logic programming
+    that permits specifications to be phrased naturally and executed
+    declaratively.
+    
+    The first contribution of this thesis is the identification of a
+    collection of desiderata that sets out the particular language
+    requirements necessary to support our notion of compositionality.
+    Thus, from the outset, we differentiate between the execution of
+    specifications and programs, the latter an enterprise best left to
+    the likes of Prolog and Mercury.
+    
+    Compositionality is obtained in this thesis by translating
+    higher-order elements of functional programming style into the
+    logic paradigm.  By doing so, these elements become enriched with
+    the extra expressiveness fostered by nondeterminism, logic
+    variables, and program converses.  Another contribution of this
+    thesis is the demonstration that a curried representation of
+    programming terms in a compositional logic language is sufficient
+    to provide the desired higher-order facilities without the need
+    for either extra-logical predicates or higher-order unification.
+    
+    A further contribution of this thesis is the rediscovery of fair
+    SLD-resolution as a fundamental way to guarantee termination of
+    compositional programs within the confines of resolution.
+    Unfortunately, though, fair SLD-resolution using the
+    `breadth-first' computation rule exhibits efficiency behaviour
+    that is difficult to predict.  Consequently, this thesis proposes
+    and implements two novel versions of fair SLD-resolution that
+    overcome the deficiencies of the breadth-first computation rule.
+    
+    The first strategy, based on a new formulation of tabled
+    evaluation, restores efficiency by eliminating redundant
+    computation and also inherits the extra termination benefits
+    intrinsic to tabled evaluation.  The second strategy, called
+    prioritised fair SLD-resolution, selects literals in a goal from
+    those whose resolution is known to terminate at the expense of the
+    others.  Prioritised resolution centres around an original
+    adaptation of an existing termination analysis for logic programs.
+    Although termination analysis has recently been used to verify the
+    correctness of logic programs, its application in this thesis to
+    improve the efficiency of compositional programs is new.
+
+  \end{abstract}
+
+  \newpage
+
+  \vspace*{7cm}
+  \hfill To my parents, Elizabeth and Roderick
+
+  \vfill
+
+  \begin{flushright}
+    \it
+    Care, mad to see a man sae happy, \\
+    E'en drown'd himsel amang the nappy! \\
+    As bees flee hame wi' lades o' treasure, \\
+    The minutes wing'd their way wi' pleasure: \\
+    Kings may be blest, but Tam was glorious. \\
+    O'er a' the ills o' life victorious! \\[1ex]
+    \rm
+    Robert Burns, \emph{Tam O'Shanter.}
+  \end{flushright}
+
+%\begin{flushright}
+%\it
+%Fortune, if thou'll but gie me still \\
+%Hale breeks, a scone, an' whisky gill, \\
+%An' rowth o' rhyme to rave at will, \\
+%Tak a' the rest, \\
+%An' deal't about as they blind skill \\
+%Directs thee best. \\[1ex]
+%\rm
+%Robert Burns, \emph{Scotch Drink.}
+%\end{flushright}
+
+\end{titlepage}

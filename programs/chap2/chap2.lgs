@@ -1,0 +1,29 @@
+
+> type Set a = [a]
+
+> setify :: Eq a => [a] -> Set a
+> setify = nub
+
+> split r s b = (r b, s b)
+
+> unit   :: a -> Set a
+> unit x = [x]
+
+> union :: Eq a => Set (Set a) -> Set a
+> union = setify . foldr (++) []
+
+> star r = union . map r
+
+> comp r s = star r . s
+
+> join r s = cup . split r s
+>          where cup = setify . uncurry (++)
+
+> meet r s = cap . split r s
+>          where cap (x,y) = (setify . filter (flip elem y)) x
+
+> close r = unit `join` (r `comp` (close r))
+
+> succ = unit . (1+)
+
+> geq = close succ

@@ -1,0 +1,1343 @@
+\chapter{Compositionality in Logic Languages}
+\label{chapter:3}
+
+In this chapter, we present the language features necessary for a
+logic language to support the compositional style of programming
+proposed in the previous chapters.  The first language feature we
+introduce is a curried syntax for the terms of the language which
+allows specifications to be phrased naturally without the need for
+extra-logical predicates, as is the case with Prolog and Mercury.  We
+show that the adoption of curried terms in a first-order language does
+not affect the definition of SLD-resolution in any way and
+necessitates only superficial changes to the standard unification
+algorithm.
+
+The most significant language feature which facilitates
+compositionality in a logic language is the use of~\emph{fair}
+SLD-resolution.  Fair SLD-resolution was introduced to the logic
+programming community by~\cite{LM84} to provide a theoretical
+understanding of negation-as-failure.  We augment their results by
+proving that the fair SLD-resolution of a query is guaranteed to
+terminate whenever any other resolution strategy would also terminate
+for it.  Thus, fair SLD-resolution rectifies the poor termination
+behaviour caused by the left-to-right computation rule and,
+consequently, provides a method by which compositional programs can be
+constructed independently of the evaluation order of the language.  A
+summary of this work appears in~\cite{MdM96}.
+
+Despite the theoretical elegance of fair SLD-resolution, however, we
+show that the use of the `breadth-first' fair computation rule often
+exhibits poor execution efficiency when evaluating compositional
+programs.  In a previous, though entirely independent, treatment of
+fair SLD-resolution, \cite{Jan91} introduced indexed fair
+SLD-resolution to overcome the efficiency problems associated with the
+breadth-first computation rule.  Although indexed fair SLD-resolution
+does improve performance over the breadth-first computation rule, we
+show that it fails to support the desiderata of a compositional
+language outlined in Chapter~\ref{chapter:2}.
+
+One often cited alternative to the left-to-right computation rule in
+the logic programming community is the use of~\emph{coroutining}
+computation rules~\cite{Kap93,Naish92}.  Coroutining ostensibly offers
+improved termination behaviour over the left-to-right one whilst
+simultaneously maintains efficient execution.  We examine this class
+of computation rules and show that, like indexed fair SLD-resolution,
+they fall short of allowing a general implementation of compositional
+programming.
+
+
+\section{A higher-order syntax}
+\label{section:3:ho}
+
+Higher-order programming constructs aid compositionality by
+encouraging abstraction during program construction, as exemplified in
+the programs presented in Chapter~\ref{chapter:1}.  In this section,
+we employ a curried syntax for logic programs which naturally allows
+variables to appear as the head of a literal, previously reserved only
+for predicate symbols (Definition~\ref{def:2:terms}).  Consequently,
+compositional programs can be written without extra-logical
+predicates---currently required in languages like Prolog---since
+higher-order variables can be instantiated directly during the
+application of a unifier over a goal.  The new definition of terms is
+as follows.
+
+\begin{definition}[Curried terms]
+  \label{def:3:terms:curried}
+  Let~$X$ be a set of variables and~$\Omega$ a set of constant
+  symbols.  The~\emph{terms}, \Pterm{X}, of the programming language
+  are defined inductively by the grammar
+  \begin{align*}
+    \Pterm{X}\bnf~& x \\
+            |~~~& c \\
+            |~~~& s~t
+  \end{align*}
+  where~$x\in X$, $c\in\Omega$, and~$s, t\in\Pterm{X}$.    The
+  application of two terms is written by juxtaposition and associates
+  to the left. 
+\end{definition}
+
+The definitions of definite clauses, programs, goal clauses, and
+substitutions from Section~\ref{section:2:terms} each abstract over
+the actual form of literals and, as such, are unaffected by the
+adoption of curried terms.  Furthermore, the change to curried terms
+necessitates only superficial alterations to the application of a
+substitution over a term (Definition~\ref{def:2:apply}).  A
+unification algorithm for curried terms is depicted in
+Figure~\ref{fig:3:unify} which contains only minor differences to the
+standard one from Figure~\ref{fig:2:unify}.  Moreover, the correctness
+proof of the new unification algorithm is identical to the one for the
+standard algorithm.
+
+\begin{boxfig}
+  \begin{gather*}
+    unify~u~v=\\
+    \quad\text{let }D:=\set{(u,v)},\phi:=\iota,ok:=\text{true}\\
+    \quad\text{while }ok\text{ and }D\ne\emptyset\text{ do}\\
+    \qquad\text{let }D'\cup\set{(s,t)}=D\\
+    \quad\qquad
+    \begin{aligned}
+      \text{if }&{}s=x=t\longrightarrow D:=D'\\
+      \choice\ ~&{}s=x\notin t\longrightarrow D:=D'[\single xt],
+        \phi:=\set{\single xt}\comp\phi\\
+      \choice\ ~&{}t=x\notin s\longrightarrow D:=D'[\single xs],
+        \phi:=\set{\single xs}\comp\phi\\
+      \choice\ ~&{}s=s_1~s_2\text{ and } t=t_1~t_2
+        \longrightarrow D:=D'\cup\set{(s_1,t_1),(s_2,t_2)}\\
+      \choice\ ~&\text{otherwise}\longrightarrow ok:=\text{false}\\
+      \text{fi }&
+    \end{aligned}\\
+    \quad\text{od}\\
+    \quad
+    \begin{aligned}[t]
+      \text{if } &ok\longrightarrow\text{Just }\phi\\
+      \choice\ ~ &\text{otherwise}\longrightarrow\text{Nothing}\\
+      \text{fi }&
+    \end{aligned}
+  \end{gather*}
+  \caption{The new unification algorithm for two terms.}
+  \label{fig:3:unify}
+\end{boxfig}
+
+Owing to the fact that a change to curried terms is entirely
+syntactic, it is straightforward to show that the class of programs
+that can be expressed using curried terms is precisely the class of
+pure~Prolog programs that may also contain occurrences of
+the~\literal{call} extra-logical predicate.  We define the set
+of~\literal{call} terms that may appear in a pure Prolog program as
+follows.
+
+\begin{definition}[Call terms]
+  \label{def:3:terms:call}
+  Let~$X$ be a set of variables and~$\Omega$ a set of constant
+  symbols.  The~\literal{call} terms, \Cterm{X}, are defined by the
+  grammar
+  \begin{equation*}
+    \Cterm{X}\bnf call(t_1,\dots,t_n)
+  \end{equation*}
+  where~$n\geq1$ and each~$t_i\in\Term{X}$, for~$1\leq i\leq n$.
+\end{definition}
+
+As discussed in Section~\ref{section:2:Prolog}, the~\literal{call}
+literal is provided by most Prolog implementations to permit
+higher-order logic variables to appear in programs;
+without~\literal{call}, such programs would be syntactically
+incorrect.  The semantic interpretation of a~\literal{call} literal
+during a resolution step is given by the following equations:
+\begin{align*}
+  &\quad call(f(s_1,\dots,s_m),t_1,\dots,t_n)   \\
+ =&\quad call(f,s_1,\dots,s_m,t_1,\dots,t_n)    \\
+ =&\quad f(s_1,\dots,s_m,t_1,\dots,t_n)
+\end{align*}
+where~$m,n\geq0$, $f$ is a constructor of arity~$m+n$, and each~$s_i$
+and~$t_i$ are terms.  Whenever a~\literal{call} literal is selected
+for resolution, it must be in either of the forms above otherwise the
+resolution step fails.
+
+A simple equivalence exists between curried terms and regular terms
+augmented with the~\literal{call} predicate, characterised by the
+translation function~$\alpha : \Term{X} \cup \Cterm{X} -> \Pterm{X}$
+whose definition is given below.  
+%
+\begin{gather}
+  \label{eq:3:alpha}
+  \alpha(t)=
+  \begin{cases}
+    x,                       
+      &\text{if $t=x\in X$}                     \\
+    f~(\alpha(t_1))~\dots~(\alpha(t_n)), 
+      &\text{if $t=f(t_1,\dots,t_n)$}           \\
+    f~(\alpha(s_1))~\dots~(\alpha(s_m))~(\alpha(t_1))~\dots~(\alpha(t_n)), \\
+      \qquad\text{if $t=call(f(s_1,\dots,s_m),t_1,\dots,t_n)$}
+  \end{cases}
+\end{gather}
+%
+It is straightforward to show that the function~$\alpha$ has an
+inverse modulo the equality of~\literal{call} literals stated above.
+In order to formalise the aforementioned equivalence, we introduce a
+few additional concepts.
+
+Given a substitution~$\phi=\set{\single{x_1}{s_1},\dots,
+  \single{x_n}{s_n}}:X->\Term Y$, by a slight abuse of notation we
+define the substitution~$\alpha(\phi) : X->\Pterm{Y}$ as follows:
+\begin{equation*}
+  \alpha(\phi) = \set{\single{x_1}{\alpha(s_1)},\dots,
+  \single{x_n}{\alpha(s_n)}}
+\end{equation*}
+For a term~$t\in\Term{X}$, it is easy to prove that
+\begin{equation}
+  \label{eq:3:alphaoverphi}
+  \alpha(t[\phi]) = (\alpha(t))[\alpha(\phi)]
+\end{equation}
+The following lemma proves the equivalence of programs written using
+curried terms and those written using standard terms augmented with
+the~\emph{call} predicate.
+
+\begin{lemma}
+  Every pure Prolog program augmented with the~\literal{call}
+  extra-logical primitive can be equivalently expressed using curried
+  terms.
+\end{lemma}
+\begin{proof}
+  It suffices to show that for any SLD-derivation~$D=G_1,G_2,\dots$,
+  in Prolog, an equivalent one exists using curried terms.  Consider
+  two successive triples~$G_i$ and~$G_{i+1}$ in~$D$.  Let~$A_1$ be the
+  selected literal in~$G_i$ and~$A:-B_1,\dots,B_m$ be the selected
+  clause.  Then the resolvent of the resolution step is the goal
+  \begin{equation*}
+    \goal{B_1[\phi],\dots,B_m[\phi]}
+  \end{equation*}
+  where~$\phi$ is the substitution of the resolution.  By
+  applying~$\alpha$ to this resolvent, we obtain the resolvent that
+  should be computed in the corresponding derivation using curried
+  terms:
+  \begin{equation}
+    \label{eq:3:deriv1}
+    \goal{\alpha(B_1[\phi]),\dots,\alpha(B_m[\phi])}
+  \end{equation}
+  
+  Now, in the equivalent derivation using curried terms, the selected
+  literal is~$\alpha(A_1)$ and the chosen clause
+  is~$\alpha(A):-\alpha(B_1),\dots, \alpha(B_m)$.  The resolvent of
+  this resolution step is
+  \begin{equation*}
+    \goal{(\alpha(B_1))[\phi'],\dots,(\alpha(B_m))[\phi']}
+  \end{equation*}
+  where~$\phi'=\alpha(\phi)$, a fact that is clear from the similarity
+  of the two unification algorithms.  By~$m$ applications
+  of~(\ref{eq:3:alphaoverphi}), the previous resolvent is equivalent
+  to
+  \begin{equation*}
+    \goal{\alpha(B_1[\phi]),\dots,\alpha(B_m[\phi])}
+  \end{equation*}
+  which is identical to the resolvent~(\ref{eq:3:deriv1}).  Since this
+  equivalence holds for all such triples in~$D$, we have the
+  desired result.
+\end{proof}
+
+
+
+\section{Fair SLD-resolution}
+\label{section:3:fairSLD}
+
+The main problem with logic programming languages with respect to
+supporting compositionality is the use of the left-to-right
+computation rule.  As discussed in Section~\ref{section:2:SLDlimits},
+the use of this rule often causes non-termination of even simple logic
+programs.  Consequently, the programmer must be aware of the
+restrictions imposed by the rule, therefore reducing the declarative
+nature of programs.  Moreover, the same program will generally fail to
+terminate for a variety of argument instantiations.  The main aim of
+compositional logic programming, however, is to relieve the programmer
+from such burdens.  Thus, an alternative computation rule must be
+discovered that promotes, rather than restricts, declarative
+programming.
+
+Fortunately, a class of computation rules exists that guarantees the
+termination of a logic program whenever~\emph{any} other computation
+rule would do so.  The class of rules, called~\emph{fair} computation
+rules, ensures that every literal in a goal is selected for resolution
+after a finite number of resolution steps.  A fair SLD-derivation
+captures this behaviour and is formalised in the following definition,
+originally due to~\cite{LM84}.
+
+\begin{definition}[Fair SLD-derivation]
+  An SLD-derivation of a goal~\goal{A_1,\dots,A_m}, is~\emph{fair} if
+  it is either failed or, for every literal~$A_i$, for~$1\le i\le m$,
+  (some further instantiation of) $A_i$ is selected within a finite
+  number of resolution steps. 
+\end{definition}
+
+A simple way to institute a fair computation rule is to queue the
+literals pending resolution in a goal, i.e., add the literals
+introduced by a resolution step to the end of the current goal.  This
+is called the~\emph{breadth-first} fair computation rule.  A simple
+adjustment to Definition~\ref{def:2:SLD} suffices to define fair
+SLD-resolution.
+
+\begin{definition}[Fair SLD-resolution]
+  \label{def:3:fairSLD}
+  Let $C=A\If B_1,\dots,B_m$, for $m\ge 0$, be a definite clause, and
+  $G=\goal{A_1,\dots,A_n}$, for $n\ge 1$, a goal such that~$A_1$
+  and~$A$ are unifiable with most general unifier~$\phi$.  Then
+  the~\emph{SLD-resolvent} of~$C$ and~$G$ is the goal
+  \begin{equation*}
+    G' = (\# \If A_2,\dots,A_n,B_1,\dots,B_m)[\phi]
+  \end{equation*}
+  The substitution~$\phi$ is called the~\emph{substitution of the
+    SLD-resolution}.
+\end{definition}
+
+Varying the computation rule in an SLD-resolution does not affect the
+answer substitutions contained in the corresponding SLD-tree---the
+number of success nodes in an SLD-tree is invariant with respect to
+the computation rule---but rather alters the shape of the SLD-tree.
+Therefore, the choice of computation rule has a significant effect on
+the overall efficiency of a resolution.  The most important
+observation of fair SLD-resolution is that if any computation rule can
+be used to construct a finite SLD-tree for a query, then every fair
+computation rule constructs a finite tree.  In other words, if an
+infinite loop in a program can be avoided by~\emph{some} computation
+rule then~\emph{any} fair computation rule will avoid it.  In order to
+prove this claim, we will require the following two lemmas.
+
+The first lemma, stated and proved by~\cite{Llo87}, demonstrates that
+the order in which subgoals are selected for resolution is irrelevant
+in a derivation.  Given a program clause~$C$, the notation~$C^{\If}$
+represents the literals in the body of~$C$.
+
+\begin{lemma}[Switching Lemma]
+  \label{lemma:3:switching}
+  For a program~$P$ and a goal~$G$, suppose that~$P\cup\set{G}$ has
+  an SLD-derivation
+  $\der{G}{C_1}{\phi_1},\dots,\der{G_n}{C_n}{\phi_n}$,
+  for~$n\ge1$.  Suppose also that, for~$1<k<n$, we have the goals 
+  \begin{align*}
+    G_{k-1} &=(\goal{A_1,\dots,A_i,\dots,A_j,\dots,A_m})\\
+    G_{k}   &=(\goal{A_1,\dots,C_k^{\If},\dots,A_j,\dots,A_m})[\phi_k]\\
+    G_{k+1} &=(\goal{A_1,\dots,C_k^{\If},\dots,C_{k+1}^{\If},\dots,A_m})[\phi_{k+1}\comp\phi_k]
+  \end{align*}
+  Then there exists an SLD-derivation of~$P\cup\set{G}$ in which~$A_j$
+  is selected in~$G_{k-1}$ instead of~$A_i$, and~$A_i$ is selected
+  in~$G_k$ instead of~$A_j$. 
+\end{lemma}
+
+Fair SLD-resolution was introduced by~\cite{LM84} to provide a
+description of negation-as-failure.  They showed that fair
+SLD-resolution is complete with respect to finite failure: whenever
+some SLD-resolution of a goal finitely fails, then every fair
+SLD-resolution of that goal also finitely fails.  Despite this result,
+they neglected to formulate an equivalent result regarding finite
+success: whenever some SLD-resolution of a goal finitely succeeds,
+then every fair SLD-resolution of that goal also finitely succeeds.
+We provide precisely such a result in the following novel lemma and
+corollary.  A similar result has been independently stated and proved
+by~\cite{Jan91}.
+
+\begin{lemma}
+  \label{lemma:3:fairSLD}
+  For a program~$P$ and a goal~$G$, if there exists an infinite fair
+  SLD-tree for~$P\cup\set{G}$ then every SLD-tree for~$P\cup\set{G}$
+  is infinite.
+\end{lemma}
+\begin{proof}
+  Let~$D=G_1,G_2,\dots$, be an infinite, fair SLD-derivation in the
+  fair SLD-tree for~$P\cup\set{G}$, and~$R$ be some arbitrary
+  computation rule.  It suffices to show that~$D$ can be transformed
+  into some other infinite SLD-derivation that uses~$R$ as its
+  computation rule.  By fairness, we know that all the literals of~$G$
+  are selected in~$D$ after a finite number of steps.  Moreover, it
+  must be the case that~$R$ selects at least one literal of~$G$.  We
+  proceed by induction over the length~$n$ of the new infinite
+  derivation.
+  
+  For $n=1$, let~$A_1$ be the selected literal in~$G_1$ of~$D$
+  and~$B_1$ be the selected literal in~$G_1$ using~$R$.  Since~$D$ is
+  fair, a further instantiated version of~$B_1$ must be selected
+  in~$G_k$, for~$k>1$.  By~$k$ applications of the Switching Lemma, we
+  can construct an infinite, fair SLD-derivation, $D_1$, where~$B_1$
+  is selected in~$G_1$ instead of~$A_1$.
+  
+  For $n>1$, let~$D_n=G_1,G_2,\dots,G_n,\dots$, be an infinite, fair
+  SLD-derivation with the same initial~$n-1$ selected literals as in
+  the derivation via~$R$, by the induction hypothesis.  Let~$A_i$ be
+  the selected literal in~$G_n$ of~$D_n$, and~$B_i$ the selected
+  literal in~$G_n$ for the derivation via~$R$.  The first~$n-1$
+  selected literals are the same in both derivations and so~$B_i$ must
+  be selected in goal~$G_{k+p}$, for some~$p\geq0$, since~$D_n$ is
+  fair.  By~$p$ applications of the Switching Lemma, we can construct
+  a new infinite, fair SLD-derivation~$D_{n+1}$ where~$B_i$ is
+  selected in~$G_n$ instead of~$A_i$, and so selects the same
+  initial~$n$ literals as in the derivation via~$R$.
+  
+  Therefore, for an arbitrary computation rule~$R$, we can construct
+  an infinite SLD-derivation~$D'=G_1,G_n,\dots,G_i,\dots$, via~$R$,
+  such that for all~$i\geq1$, there is an infinite fair
+  SLD-derivation~$D_j$, for~$j>i$, that selects the same~$i$ initial
+  literals as~$D'$.  Since~$R$ is arbitrary, then all SLD-derivations
+  must be infinite.
+\end{proof}
+
+The following corollary to Lemma~\ref{lemma:3:fairSLD} establishes the
+termination behaviour of fair SLD-resolution.
+
+\begin{corollary}
+  \label{cor:3:fairSLD}
+  For a program~$P$ and a goal~$G$, if some SLD-tree
+  for~$P\cup\set{G}$ is finite, then every fair SLD-tree
+  for~$P\cup\set{G}$ is finite.
+\end{corollary}
+\begin{proof}
+  Immediate from~Lemma~\ref{lemma:3:fairSLD} by the contrapositive law.
+\end{proof}
+
+The corollary above guarantees that the fair SLD-resolution of a goal
+will terminate if it it is possible to do so using~\emph{any} other
+computation rule.  The following example provides an illustration of
+this valuable behaviour.
+
+\begin{example}
+  Consider again the predicate~\literal{append} that concatenates two
+  lists:
+\begin{prolog}
+append nil Y Y :- .
+append (A:X) Y (A:Z) :- append X Y Z.
+\end{prolog}
+  Furthermore, consider the following query which was initially
+  presented in Example~\ref{ex:2:append}.
+\begin{prolog}
+# :- append X Y Z, append X Y (a:nil).
+\end{prolog}
+  In that example, we saw that evaluating the query using the
+  left-to-right computation rule resulted in an infinite SLD-tree
+  (which was depicted in Figure~\ref{fig:2:append:unfair}).  However,
+  the corresponding fair SLD-resolution of this query using the
+  breadth-first computation rule is is finite, producing the SLD-tree
+  shown in Figure~\ref{fig:3:append:fair}.
+\end{example}
+
+The above properties of fair SLD-resolution are essential in a
+compositional language that requires the termination behaviour of
+programs to be independent of the way in which they are composed from
+smaller ones.  To see why fair SLD-resolution satisfies this
+requirement, consider the following predicate that relates a binary
+tree to its frontier:
+\begin{prolog}
+frontier (tip A) (A:nil) :- .
+frontier (bin S T) Z :- 
+     frontier S (A:X), frontier T (B:Y), append (A:X) (B:Y) Z.
+\end{prolog}
+Now, suppose we attempt to solve the following goal using the
+left-to-right computation rule:
+\begin{query}
+\label{query:3:frontier1}
+# :- frontier T (a:b:c:nil) .
+\end{query}
+The proof search in this instance reports one solution for~\literal{T}
+and then enters an infinite loop since it must resolve the
+literal~\literal{frontier S (A:X)} which has an infinite number of
+solutions.  By contrast, a fair SLD-resolution discovers both
+solutions for~\literal{T} and then terminates.
+
+\begin{boxfig}
+  \vskip2ex
+  \hskip-5em
+  \input{append-fair.tex}
+  \caption{The fair SLD-tree for~$\#\If append~X~Y~Z,append~X~Y~(a:nil)$.}
+  \label{fig:3:append:fair}
+\end{boxfig}
+
+The standard solution to this problem of entering an infinite loop in
+a language like Prolog is to write another predicate
+\begin{prolog}
+cfrontier (A:nil) (tip A) :- .
+cfrontier Z (bin S T) :- 
+     append (A:X) (B:Y) Z, cfrontier (A:X) S, cfrontier (B:Y) T.
+\end{prolog}
+However, rewriting a program according to the context in which it is
+used defies the notion of compositionality identified in
+Section~\ref{section:2:desiderata}.  Without the ability to write
+programs without regard for the evaluation order of the language, we
+would be unable to implement the elementary composition operator,
+converse:
+\begin{prolog}
+conv R A B :- R B A .
+\end{prolog}
+A minimum healthiness requirement for the two programs above is the
+equivalence
+\begin{equation*}
+  conv~frontier = cfrontier .
+\end{equation*}
+However, the two sides of this equation exhibit different behaviours
+under a left-to-right computation rule, as can be seen from the
+execution of query~(\ref{query:3:frontier1}).  On the other hand, fair
+SLD-resolution guarantees that, for programs that exhibit only finite
+nondeterminism, such surprises do not occur.  Therefore, a fair
+computation rule is necessary to implement relational converse, and
+this argument can be made for other elementary composition operators
+such as relational composition and intersection.
+
+
+\section{Search strategies}
+\label{section:3:strategies}
+
+In Section~\ref{section:2:SLDlimits}, we demonstrated that depth-first
+search, coupled with the left-to-right computation rule, hampered
+compositionality by causing the non-termination of many programs.
+Depth-first search is incomplete because it can plummet down an
+infinite search path before discovering all proofs of a query.  One
+way to tackle this problem---without adding extra-logical control
+annotations to programs---is to adopt a complete search strategy.
+Breadth-first search is one such complete strategy but it suffers from
+the well-known disadvantage of being space-inefficient.
+
+An alternative search strategy that attempts to address the
+incompleteness of depth-first search is~\emph{bounded depth-first
+  search}~\cite{Kor85} which limits the depth to which an SLD-tree may
+be explored.  The depth bound indicates the maximum number of
+resolution steps that can be performed in any SLD-derivation with the
+result that only a finite portion of a possibly infinite search space
+is actually considered.  The choice of value for the depth bound,
+however, is an inherent problem in bounded search: if the chosen bound
+is too small then some solutions may be missed.  On the other hand, if
+the bound is too large, much unnecessary computation may be performed.
+
+One way to address this problem is to search with an increasing depth
+bound.  That is, we begin by searching for all solutions up to some
+initial depth bound and then successively increment the depth bound,
+searching for solutions up to the new depth.  The resulting strategy,
+called~\emph{depth-first iterative deepening}~\cite{Sti88,Kor85},
+emulates breadth-first search except that previously visited nodes are
+not retained; rather, we commence the search again from the original
+goal each time the depth bound is increased.  The consequential
+redundant computation incurred by iterative deepening might, at first
+sight, seem terribly inefficient.  However, considering that the
+search space can increase exponentially between increments of the
+depth bound, it becomes apparent that the repeated work constitutes a
+small proportion of the overall size of the search space.
+
+According to the suggestions of~\cite{Kor85}, search strategies should
+be compared by considering trade-offs in terms of space, time, and the
+length of solution paths.  Moreover, Korf~argues that, of all the
+exhaustive search strategies, depth-first iterative deepening fairs
+the best on these three criteria.  Nevertheless, the primary aim of
+compositional programming is to produce terminating programs whenever
+possible, i.e, to construct finite SLD-trees.  Unfortunately, every
+exhaustive search strategy will fail to terminate when traversing an
+infinite SLD-tree: different search strategies only affect the number
+of solutions found before committing themselves to an infinite branch
+in the tree.  Since fair computation rules are guaranteed to construct
+finite SLD-trees whenever possible, the choice of search strategy
+becomes less significant and we simply adopt depth-first search for
+its easy and efficient implementation.
+
+Nevertheless, compositional programs that exhibit unbounded
+nondeterminism can never have a finite SLD-tree, irrespective of the
+computation rule used.  In such instances, the choice of search
+strategy becomes essential for the fair enumeration of the infinite
+number of solutions.  To illustrate this point, let us return to the
+pretty-printing example of Section~\ref{section:1:pretty} and consider
+the following query in which the parser is run backwards to produce a
+pretty-print of an abstract syntax tree:
+\begin{prolog}
+# :- parse X (add (num ``2")
+                  (mul (sub (num ``4") (num ``1")) (num ``3"))) ``~".
+\end{prolog}
+The query produces an infinite sequence of solutions:
+\begin{prolog}
+X = ``2+(4-1)*3" ;
+X = ``2+(4-(1))*3" ;
+X = ``2+(4-((1)))*3" .
+yes
+\end{prolog}
+In this example, the use of depth-first search results in successive
+pretty-prints that contain extra parentheses around the same
+subexpression.  By using a complete search strategy, like
+breadth-first search or depth-first iterative deepening, a wider
+variety of pretty-prints would be obtained.  Therefore, in an ideal
+compositional logic language, both a fair computation rule and a
+complete search strategy would be desirable to enhance the ability of
+a programmer to construct compositional programs without regard for the
+evaluation order of the language.
+
+
+
+\section{The limitations of fair SLD-resolution}
+\label{section:3:limits}
+
+Fair SLD-resolution satisfies the language requirement which states
+that the termination behaviour of a compositional program should not
+rely on the way in which it is composed.  However, the fair
+SLD-resolution of a query is only guaranteed to terminate whenever any
+other SLD-resolution of it does also.  As we explain in this section,
+one limitation of SLD-resolution is that, irrespective of the choice
+of computation rule, it is often unable to terminate for the class of
+left-recursive programs, of which many compositional programs are an
+instance.  Another limitation of fair SLD-resolution that we discuss
+in this section is that its efficiency behaviour when executing
+compositional programs can be rather difficult to predict.
+
+
+\subsection{Left-recursive programs}
+
+Although fair SLD-resolution is guaranteed to construct a finite
+SLD-tree whenever any other computation rule would, fairness alone is
+not enough to remove all possible infinite branches in an SLD-tree.
+In particular, it is a trivial undertaking to construct programs that
+loop infinitely for any computation rule.  For example, the program
+\begin{prolog}
+loop :- loop.
+\end{prolog}
+and the query~\goal{loop} is one such contrived case.  However, the
+inability of resolution to solve queries of this form is not confined
+solely to such pathological cases.  In compositional programming,
+logically correct specifications can fail to terminate when executed
+under any form of resolution, as illustrated in the following
+example.
+
+\begin{example}
+  \label{ex:3:close}
+  Consider the task of computing the reflexive, transitive closure of
+  a relation using a calculus similar to that presented in
+  Section~\ref{section:2:relations}.  The basic combinators are
+  illustrated below:\\
+\begin{minipage}[t]{.5\textwidth}
+\begin{prolog}
+id A A :- .    succ (s N) N :- .
+
+(R $comp S) A C :- R A B, S B C.
+\end{prolog}
+\end{minipage}
+\begin{minipage}[t]{.5\textwidth}
+\begin{prolog}
+(R $cup S) A B :- R A B.
+(R $cup S) A B :- S A B.
+\end{prolog}
+\end{minipage}
+%$ This comment for emacs colouring mode.
+The transitive closure of a relation is computed by the
+predicate~\literal{close}:
+\begin{prolog}
+close R A B :- (id $cup ((close R) $comp R)) A B.
+\end{prolog}
+Now, consider using fair SLD-resolution to solve the following query
+which has only one solution, namely~$\set{\single A0}$:
+\begin{query}
+\label{query:3:close}
+# :- close succ 0 A.
+\end{query}
+The fair SLD-tree of this query is shown in
+Figure~\ref{fig:3:tree:close}.
+%
+\begin{boxfig}
+ \addtolength\textheight{-15.31131pt}
+  \vbox to\textheight{
+    \vfill
+    \input{close.tex}
+    \vfill
+    \caption{The fair SLD-tree for the query~$\#\If close~succ~0~A$.}
+    \label{fig:3:tree:close}
+    }
+\end{boxfig}
+%
+The branch labelled~(1) of the tree ends in success,
+binding~\literal{A} to~$0$.  Branch~(2) ends in failure since the
+goal~\literal{\#:-id 0 (s A)} cannot be satisfied.  Finally,
+branch~(3) does not terminate because a similar search tree to the one
+above is repeated infinitely.  Indeed, resolution always results in
+non-termination for~(\ref{query:3:close}), irrespective of the
+computation rule.
+\end{example}
+
+Query~(\ref{query:3:close}) illustrates an example of
+a~\emph{left-recursive} program.  Termination is impossible since the
+proof of~\literal{close succ 0 A} depends on a variant of itself,
+i.e., the literal~\literal{close succ 0 B}.  The notoriety of
+left-recursion stems partially from the fact that little can be done
+to overcome this problem short of rewriting the program or adopting a
+novel computation mechanism that can detect and avoid infinite
+branches in a proof tree.  (Such a computation mechanism is developed
+in the following chapter that does allow both~\goal{loop}
+and~(\ref{query:3:close}) to terminate.)  The
+predicate~\literal{close} from Example~\ref{ex:3:close} can be
+rewritten as follows, replacing left- with right-recursion:
+\begin{prolog}
+close R A B :- (id $cup (R $comp (close R))) A B.
+\end{prolog}
+This alteration is enough to permit~(\ref{query:3:close}) to
+terminate, as desired.
+
+
+\subsection{Efficiency and the choice of fair computation rule}
+\label{section:3:efficiency}
+
+The idyllic theoretical foundations of fair SLD-resolution
+unfortunately incur a severe efficiency penalty in practice: the
+breadth-first computation rule often generates many branches in the
+fair SLD-tree that are destined to finitely-fail and, hence,
+contribute nothing to the search for refutations.  The exploration of
+these dead-end derivations can have an adverse affect on the
+efficiency of the computation.  The following example illustrates the
+problem.
+
+\begin{example}
+  \label{ex:3:frontier}
+  Consider again the~\literal{frontier} predicate from
+  Section~\ref{section:3:fairSLD} and the following query that
+  enumerates all the binary trees that have~\literal{``abcde"} as
+  their leaves.
+\begin{query}
+\label{query:3:frontier2}
+# :- frontier T ``abcde".
+\end{query}
+A fragment of the fair SLD-tree for~(\ref{query:3:frontier2})
+is depicted in Figure~\ref{fig:3:frontier}.  However, searching this
+tree, in practical terms, takes such a long time that the computation
+is rendered virtually infeasible.  The main reason for the explosive
+growth of the search tree arises from the fact that variants of the
+literal~\literal{frontier S_1 (A_1:X_1)} are solved redundantly many
+times in the computation.  Moreover, the proofs of such literals are
+cyclic since they introduce two further variants of themselves at each
+resolution step.
+\end{example}
+
+\begin{boxfig}
+  \vskip2ex
+  \hskip1em\input{frontier.tex}
+  \caption{A fragment of the fair SLD-tree
+    for~$\#\If frontier~T~``abcde"$.}
+  \label{fig:3:frontier}
+\end{boxfig}
+
+The only requirement for fairness in a resolution is that each literal
+in a goal is selected for resolution after a finite number of
+resolutions steps; the breadth-first computation rule of
+Definition~\ref{def:3:fairSLD} is perhaps the most naive method of
+achieving fairness.  However, one can imagine alternative fair
+computation rules that exhibit better efficiency behaviour in practice
+than the breadth-first one.  Indeed, \cite{Jan91}, who independently
+identified the significance of fair SLD-resolution, suggested several
+alternative fair computation rules to improve the efficiency of fair
+SLD-resolution.  The most successful of these is the~\emph{indexed}
+fair computation rule which performs a bounded number of resolution
+steps using the left-to-right computation rule before performing a
+resolution step using the breadth-first one.
+
+Indexed fair SLD-resolution attaches a natural number---the
+so-called~\emph{index}---to each literal in the body of a clause.  In
+terms of notation, a literal~$A$ that is indexed with the number~$n$
+is denoted~$A[n]$.  The definition of indexed fair SLD-resolution is
+given by~\cite{Jan91} as follows.
+
+\begin{definition}[Indexed fair SLD-resolution]
+  Let $C=A\If B_1[i_1],\dots,B_m[i_m]$, for $m\ge 0$, be an indexed
+  definite clause and~$G=\goal{A_1[j_1],\dots,A_n[j_n]}$, for
+  $n\geq1$, an indexed goal such that~$A_1$ and~$A$ are unifiable with
+  most general unifier~$\phi$.  Then the~\emph{SLD-resolvent} of~$C$
+  and~$G$ is the goal 
+  \begin{equation*}
+    G' = 
+    \begin{cases}
+      (\#\If A_2[j_2],\dots,A_n[j_n],B_1[i_1],\dots,B_m[i_m])[\phi],
+          &\text{if~$j_1=1$}\\      
+      (\#\If B_1[k_1],\dots,B_m[k_m],A_2[j_2],\dots,A_n[j_n])[\phi],
+          &\text{if~$j_1>1$}
+    \end{cases}
+  \end{equation*}
+  where~$k_p=\min(j_1-1,i_p)$, for~$1\leq p\leq m$.
+\end{definition}
+
+So, if the index of the selected literal is equal to~1, new literals
+are introduced at the end of the goal.  Otherwise, the new literals
+are introduced at the beginning of the goal, but their respective
+indices must be strictly less than the selected literal's index.  By
+doing so, only a finite number of literals can be added to the
+beginning of a goal before using a breadth-first resolution step to
+maintain fairness.
+
+Although~\cite{Jan91} demonstrated substantial improvements to the
+efficiency of fair SLD-resolution using indexing, the process of
+determining appropriate indices for literals is an arbitrary endeavour
+based solely upon trial-and-error observations for various values of
+index for a particular query.  Indexed fair SLD-resolution falls short
+of the criteria for a compositional logic language identified at the
+beginning of Chapter~\ref{chapter:2}: the heuristic nature of
+determining indices places too much of a burden on the programmer and
+provides little or no consistency in execution efficiency of different
+programs.  Therefore, the declarative nature of compositional programs
+is hampered when using indexed fair SLD-resolution.  In
+Chapters~\ref{chapter:4} and~\ref{chapter:5}, we present novel
+resolution strategies that attempt to satisfy the requirements of
+compositionality more accurately than the computation rules suggested
+by~\cite{Jan91}.
+
+
+
+\section{Using coroutining to improve the efficiency of fair
+  SLD-resolution}
+\label{section:3:SLDF}
+
+A key criterion for the support of compositionality in a logic
+language is the adoption of a flexible computation rule to overcome
+the termination problems of the left-to-right one.  Coroutining
+computation rules have been introduced by~\cite{Kap93,Naish92,Nai85}
+to address precisely this problem of the left-to-right computation
+rule whilst simultaneously maintaining efficiency.  A natural response
+to the efficiency problems inherent with fair SLD-resolution is to
+suggest the use of a coroutining computation rule over a fair one.  In
+this section, therefore, we review coroutining computation rules and
+examine the extent to which they can be used to overcome the practical
+limitations of fair SLD-resolution.
+
+
+\subsection{The benefits of a coroutining computation rule}
+
+The successful resolution of a literal depends crucially on the terms
+that its arguments are bound to.  Certain bindings will contribute
+more information to the computation by instantiating variables in
+other subgoals and may also allow the computation to terminate.  It is
+well known in the logic programming community that selecting literals
+whose arguments are bound to terms rather than variables can be
+significantly more flexible than Prolog's left-to-right computation
+rule, facilitating the termination of more programs than Prolog.  In
+particular, the use of a coroutining computation
+rule~\cite{Kap93,Naish92,UG88} attempts to overcome the limitations
+of the left-to-right computation rule by selecting literals driven
+purely by the data flow, i.e., the interactions of subgoals by the
+instantiation of common variables.  
+
+Let us illustrate coroutining computation rules by examining once
+again the~\literal{append} predicate:
+\begin{prolog}
+append nil Y Y :- .
+append (A:X) Y (A:Z) :- append X Y Z.
+\end{prolog}
+Consider the query
+\begin{prolog}
+# :- append X Y Z, append X Y (a:nil).
+\end{prolog}
+A coroutining computation rule would avoid selecting the leftmost
+subgoal~\literal{append X Y Z} since all its arguments are variables.
+Instead, \literal{append X Y (a:nil)} would be selected: its third
+argument is bound to a term other than a variable and, moreover, the
+variables~\literal{X} and~\literal{Y} would receive `meaningful'
+bindings after a resolution step.  
+
+The idea of a meaningful binding can be defined using various
+criteria.  For example, the clauses of a predicate could be examined
+to identify those arguments used for structural induction.  Then,
+literals with these arguments bound to a term may reduce the size of
+the remaining proof and, therefore, would be selected for resolution
+over others.  The resolution process that performs coroutining
+computation is reviewed in the following section.
+
+
+
+\subsection{SLDF-resolution}
+
+A coroutining computation rule makes use of information extracted from
+a program to determine those instances of a predicate that are likely
+to maximise dataflow in a resolution step.  A~\emph{call set} for a
+program provides a representation of those~\emph{callable literals}
+that may be selected during a resolution step.  For the time being, we
+assume that the call set already exists for a program, although we
+return to how it can be automatically constructed in
+Section~\ref{section:3:callable}.  We now present several definitions
+that permit the description of a computation rule that selects
+literals according to the call set.  In particular, the call set in
+coroutining is simply a set of literals and a literal in a goal is
+callable if an instance of it appears in the call set.
+
+\begin{definition}[Call set]
+  A~\emph{call set}~\CSet{} is a set of literals.
+\end{definition}
+\hyperrefskipvspace
+\begin{definition}[Callable literals]
+  Let~$A$ be a literal and~$\CSet$ be a call set.  Then~$A$
+  is~\emph{callable} with respect to~$\CSet$ if and only
+  if~$A[\phi]\in\CSet$ for some substitution~$\phi$.
+\end{definition}
+
+Since call sets are likely to be infinite, we will write only the most
+general form of each literal in the set, simply assuming every
+instance of the general form exists in it.  The following example
+illustrates this point.
+
+\begin{example}
+  \label{ex:3:append2}
+  A possible call set for~\literal{append} that contains only the most
+  general form of each literal is:
+\begin{query}
+\label{set:append2}
+\begin{gathered}
+\set{append nil Y Z, append (A:X) Y Z, \\
+       append X Y nil, append X Y (B:Z)}.
+\end{gathered}
+\end{query}
+  Each literal in the set has its first or third argument bound to a
+  constructor.  The selection of such a literal in a goal ensures that
+  the size of the remaining problem is decreased at each subsequent
+  resolution step.
+\end{example}
+
+Adopting a computation rule that selects only those literals in a goal
+that are instances of those in the call set could result in no literal
+being selected at all.  For example, suppose the call
+set~(\ref{set:append2}) is used for~\literal{append} and consider the
+following query:
+\begin{prolog}
+# :- append X (a:b:c:nil) Y, append X Y Z.
+\end{prolog}
+Here, no literal can be selected because neither subgoal is an
+instance of a literal in~(\ref{set:append2}).  In this case, the goal
+is~\emph{floundered} and its evaluation is considered unsuccessful.
+Thus, a coroutining computation rule is a partial function that takes
+a goal and a call set, and returns a selected literal from the goal.
+
+\begin{definition}[Coroutining computation rule]
+  \label{def:3:comprule}
+  Let $G=\goal{A_1,\dots,A_n}$, for $n\geq 1$, be a goal and~\CSet{} a
+  call set.  A computation rule~$\comprule{R}$ is a partial function
+  mapping~$G$ to the leftmost callable literal~\literal{A_i}, for
+  $1\leq i\leq n$, with respect to~$\CSet$.  We say that~$G$
+  is~\emph{floundered} if no literal in~$G$ is callable.
+\end{definition}
+
+The notion of a goal being floundered is adapted from SLDNF-resolution
+(SLD-resolution with Negation as Failure)~\cite{Hog90,Llo87},
+occurring there when a goal comprises only non-ground negative
+literals.  The notion of a floundered goal is generalised
+by~\emph{SLDF-resolution} (SLD-resolution with Floundering), defined
+next, where a goal of positive literals is floundered if it contains
+no callable literals.
+
+\begin{definition}[SLDF-resolution]
+  \label{def:3:SLDF}
+  Let $C=A\If B_1,\dots,B_m$, for $m\ge 0$, be a definite clause, 
+  $G=\goal{A_1,\dots,A_n}$, for $n\ge 1$, a goal, and~$\comprule{R}$ a
+  computation rule. There are two cases to consider: 
+  \begin{enumerate}
+    \setlength\itemsep{0pt}
+  \item  Suppose the selected literal is $\comprule{R}(G)=A_i$, 
+    for $1\leq i\leq n$, and that $A_1$ and $A$ are unifiable with most 
+    general unifier $\phi$.  The \emph{SLDF-resolvent} of $C$ and $G$ is
+    the goal
+    \begin{equation*}
+      G'=(\goal{  B_1,\dots,B_m, A_1,\dots,A_{i-1}, A_{i+1},\dots,A_n})[\phi]
+    \end{equation*}
+  \item Suppose that~$G$ is~\emph{floundered}.  Then the resolution is
+    said to be floundered, also.
+  \end{enumerate}
+  Therefore, an SLDF-resolution is the same as an SLD-resolution,
+  except that the last goal in any derivation may be floundered.  An
+  SLDF-resolution may be infinite, successful, or failed in the same
+  way as an SLD-resolution, or~floundered.
+\end{definition}
+
+In practice, SLDF-resolution is efficient and terminates more often
+than corresponding Prolog programs.  However, the main drawback of
+SLDF-resolution is that the computation of a goal can flounder if the
+call set fails to contain enough general forms of literals.
+Therefore, the analysis for determining bindings of arguments is of
+utmost importance.  In the following section, the programming
+language~NU-Prolog, that uses a coroutining computation rule, is
+reviewed and a method of automatically constructing the call set for a
+program is presented.
+
+
+
+\subsection{NU-Prolog}
+
+NU-Prolog~\cite{TZ87} is a variant of Prolog that utilises the
+coroutining computation rule of Definition~\ref{def:3:comprule}.
+In this section, we give a brief overview of NU-Prolog, demonstrating
+its strengths and weaknesses.
+
+In NU-Prolog, the notion of a call set of literals is captured by new
+syntactic constructs called~\emph{when-declarations} that annotate
+logic programs, dictating the circumstances under which a literal is
+able to be selected for resolution.  The following definition
+formalises when-declarations.
+
+\begin{definition}[When-declarations]
+  \label{def:3:when}
+  A \emph{when-clause} is a statement of the form
+\begin{prolog}
+A \kw{when} W
+\end{prolog}
+  where~\literal{A} is an unrestricted literal, i.e., no variable
+  occurs in~\literal{A} more than once, and~\literal{W} is a
+  \emph{when-formula}, defined as follows:
+  \begin{equation*}
+    W ::= \kw{true}~|~X~|~\kw{ground}(X)~|~W~\kw{and}~W~|~W~\kw{or}~W
+  \end{equation*}
+  where~\literal{X} is a variable that occurs in~\literal{A}.
+  Finally, a~\emph{when-declaration} is a set of when-clauses.
+\end{definition}
+
+For a when-clause~\literal{A \kw{when} W}, the meaning of~\literal{W}
+is given by the associated truth value of an instance of~\literal{W}.
+This idea is formulated in the following definition.
+
+\begin{definition}[Interpretation of when-declarations]
+  Let~\literal{A \kw{when} W} be a when-clause and~$\phi$ a
+  substitution.  The truth value of~$W[\phi]$ is defined as follows:
+  \begin{equation*}
+    W[\phi]=
+    \begin{cases}
+      true,         &\text{if $W=\kw{true}$} \\
+      true,         &\text{if $W=X$ and $X[\phi]$ is not a variable}\\
+      true,         &\text{if $W=\kw{ground}(X)$ and $X[\phi]$ is a ground
+        term}\\
+      W_1[\phi]\wedge W_2[\phi], &\text{if $W=W_1~\kw{and}~W_2$} \\
+      W_1[\phi]\vee W_2[\phi],   &\text{if $W=W_1~\kw{or}~W_2$}\\
+      false,        &\text{otherwise}
+    \end{cases}
+  \end{equation*}
+  A literal~\literal{B} is~\emph{callable} if~\literal{B=A[\phi]}
+  and~\literal{W[\phi]} is $true$, or~\literal{B} does not unify
+  with~\literal{A}.
+\end{definition}
+\hyperrefskipvspace
+\begin{example}
+  Suppose, for the predicate~\literal{append} we add the following
+  when-declaration to the program:
+\begin{prolog}
+append(X,Y,Z) \kw{when} X \kw{or} Z.
+\end{prolog}
+  Then the literals~\literal{append(\nil,X,Y)}
+  and~\literal{append(X,Y,[A,B,C])} are callable since~`\literal{\nil}'
+  and~`\literal{[A,B,C]}' are not variables.  Alternatively, the
+  literal~\literal{append(X,[a,b,c],Y)} is not callable since both the
+  first and third arguments are variables.
+\end{example}
+
+The simplicity of NU-Prolog's incarnation of SLDF-resolution is
+particularly pleasing since the control information gained by
+when-declarations is separate from the logic of the programs.  That
+is, the insertion of when-declarations in a program does not affect
+its declarative nature.  Recall from the list of criteria for a
+compositional logic language (Chapter~\ref{chapter:2}) that the
+programmer should be liberated from all control information.  Let us
+now illustrate the benefits of coroutining, with respect to
+compositionality, by looking at an example NU-Prolog program.
+
+\begin{example}
+  \label{ex:3:qsort}
+  Consider the following NU-Prolog program that implements quicksort: 
+\begin{prolog}
+partition(A,\nil,\nil,\nil).
+partition(A,[B|X],Y,[B|Z]) :- A<B, partition(A,X,Y,Z).
+partition(A,[B|X],[B|Y],Z) :- A\geq{}B, partition(A,X,Y,Z).
+
+qsort(\nil,\nil).
+qsort([A|X],Y) :- 
+    partition(A,X,X_1,X_2), append(Y_1,[A|Y_2],Y), qsort(X_1,Y_1), qsort(X_2,Y_2).
+\end{prolog}
+  The predicates~\literal{<} and~\literal{\geq} respectively embody
+  the less-than and greater-than-or-equal-to relations over integers.
+  Now suppose we add the following when-declarations to the program:
+\begin{prolog}
+append(X,\_,Y) \kw{when} X \kw{or} Y
+partition(\_,X,Y,Z) \kw{when} X \kw{or} (Y \kw{and} Z)
+qsort(X,Y) \kw{when} X \kw{or} Y
+\end{prolog}
+  The first when-declaration states that a literal of~\literal{append}
+  should only be selected for resolution when its first or third
+  argument is not a variable.  The second clause states that a literal
+  of~\literal{partition} should be selected either when its second
+  argument is not a variable or when both its third and fourth
+  arguments are not variables.  The final when-declaration states that
+  a literal of~\literal{qsort} may be selected in the cases where
+  either its first or second arguments are not variables.
+  
+  With these when-declarations, \literal{qsort} can be used to sort
+  lists of integers and also to permute sorted lists since the
+  SLDF-tree of such queries is finite and non-floundering.  Moreover,
+  `mixed-mode' queries---where both arguments are bound to partial
+  lists---can be successfully computed.  For example, the query
+\begin{prolog}
+# :- qsort([4,A,6,B,C,5],[1,2,3|Y]).
+\end{prolog}
+  terminates with the answer substitution~\set{\single{A}{3},
+    \single{B}{2}, \single{Z}{1},\single{Y}{[4,5,6]}} and the five
+  other answer substitutions that bind~\literal{X}, \literal{Y},
+  and~\literal{Z} to the remaining permutations of~1, 2, and~3.
+\end{example}
+
+The call set is crucial for the efficient and terminating execution of
+queries: the remaining problem being to determine it automatically.
+In what follows, we review a method presented by~\cite{Kap93} for
+computing a call set for a coroutining computation rule.
+
+
+
+\subsection{Generating a call set automatically}
+\label{section:3:callable}
+
+An algorithm was presented by~\cite{Kap92} to determine automatically
+a call set~\CSet{} for a coroutining computation rule with respect to
+a given program.  The main criterion for a literal's inclusion
+in~\CSet{} is that it has a finite SLDF-tree.  The algorithm proceeds
+by maintaining a set of candidate literals and simulating their
+execution to determine if their SLDF-tree is finite.  Those literals
+that appear to be infinite are refined by incrementally binding more
+arguments until the literals either become finite or are deemed to be
+infinite.  The algorithm terminates when every literal in the
+candidate set has a finite SLDF-tree at which time the candidate set
+is returned as the call set.  The algorithm is shown in
+Figure~\ref{fig:3:algorithm}.
+
+The candidate call set~$\CSet_0$ for the program~$P$ initially
+comprises the most general form of each predicate in~$P$, i.e., where
+the arguments to each literal are bound to a variable.  The
+function~$patterns$ creates precisely this set for~$P$.  There are
+several nondeterministic choices in the abstract algorithm that affect
+the efficiency of an implementation.  Some of these issues are
+resolved in~\cite{Kap93} by employing heuristics to reduce the size of
+the search space.  Naturally, there are occasions when other
+heuristics would result in a more effective call set.  The most
+important choices are discussed below.
+
+\begin{boxfig}
+  \def\tab{\quad}
+\begin{program}
+generate P=\\
+\tab\text{let} \CSet_0:=patterns P \text{and} finished:=false \\
+\tab\text{while not} finished \text{do}\\
+\tab\tab\text{let} \CSet:=\CSet_0 \text{and} accept:=true\\
+\tab\tab\text{while} \CSet\ne\emptyset \text{and} accept \text{do}\\
+\tab\tab\tab\text{let} A\in\CSet \text{and} \CSet:=\CSet-\set{A}\\
+\tab\tab\tab{}accept:=finite~(P\cup\set{\goal{A}},\CSet_0)\\
+\tab\tab\text{done} \\
+\tab\tab\text{if not} accept\longrightarrow\\
+\tab\tab\tab\text{let} B\in\CSet_0 \text{and} \CSet'\subseteq successors~B\\
+\tab\tab\tab\CSet_0:=(\CSet_0-\set{B})\cup\CSet' \\
+\tab\tab\text{fi} \\
+\tab\tab{finished:=accept}\\
+\tab\text{done}
+\end{program}
+  \caption{The algorithm for determining a call set for coroutining.}
+  \label{fig:3:algorithm}
+\end{boxfig}
+
+In the while loop, each literal in~\CSet{} is checked for a finite
+SLDF-tree with respect to the current candidate call set~$\CSet_0$
+using the function~$finite$.  However, since determining whether an
+arbitrary SLDF-tree is finite is undecidable, the check is
+approximated using loop detection techniques~\cite{Bol91} to test for
+infinite recursion.  The resolution of the current literal is
+simulated using~$\CSet_0$ as the call set in the coroutining
+computation rule.  Essentially, a loop is assumed to exist in the
+SLDF-tree if any variant literal appears twice in a derivation.
+Although this heuristic works well in general, loops in an SLDF-tree
+can be caused by other means and therefore the heuristic may fail to
+detect them.  To envelope this type of loop, \cite{Kap93} employs a
+bound on the size of the SLDF-tree constructed in the simulated
+execution.  The role of the depth bound is to reject infinite
+literals, although it often excludes valuable finite ones.
+
+If the current SLDF-tree is assumed to be infinite, there is a choice
+of which literal to refine.  The best choice is often the literal that
+caused the loop in the SLDF-tree.  A poor choice of literal might
+likely cause the same loop in a subsequent SLDF-tree or result in a
+set under which some goals will flounder that could otherwise be
+successfully executed with a different set.
+
+Interestingly, the algorithm of Figure~\ref{fig:3:algorithm} makes
+crucial use of type information to allow the refinement of literals by
+adding appropriate constructors; such is the behaviour of
+the~$successors$ function.  Historically, strong type information has
+been ignored by the logic programming community, considered too
+restrictive on programs.  However, a recent trend in the logic
+community has acknowledged the advantages of type-checking logic
+programs~\cite{Naish96,Kap92}, notwithstanding languages
+like~Mercury~\cite{SHC95} and~\lprolog~\cite{NM88} that are already
+strongly typed.
+
+Finally, the successive refinements of literals and the size of the
+candidate set must be considered.  Literals are refined until they
+reach a certain term depth: if the literal can be refined beyond this
+term depth, it is assumed to be infinite and it is removed from the
+candidate set.  Also, new literals are admitted to the set only if
+they are not instances of literals already there.  Let us illustrate
+these considerations by examining several examples of computing call
+sets.
+
+\begin{example}
+  Consider again the~\literal{append} predicate:
+\begin{prolog}
+append nil Y Y :- .
+append (A:X) Y (A:Z) :- append X Y Z.
+\end{prolog}
+  The initial candidate set,
+  $\CSet_0$, comprises the most general form of~\literal{append},
+  i.e., the single literal~\literal{append X Y Z}.  We commence by
+  checking whether the SLDF-tree for \literal{\#\If{}append X Y Z} is
+  finite.  It is easy to see that, in fact, the tree is infinite with
+  a repetitious call to a variant of~\literal{append X Y Z}.
+  According to the discussion above, this literal is refined by
+  selecting a single variable in the literal and binding it to
+  either~\literal{nil} or~\literal{A_1:X_1}.  This process is repeated
+  for each variable~\literal{X}, \literal{Y}, and~\literal{Z}, and
+  then each refined literal is included in~$\CSet_0$:
+\begin{query}
+\label{cset:3:append}
+\begin{gathered}
+\CSet_0=\{append~nil~Y~Z, append~(A_1:X_1)~Y~Z, append~X~nil~Z, \\
+              append~X~(A_1:X_1)~Z, append~X~Y~nil, append~X~Y~(A_1:X_1)\}.
+\end{gathered}
+\end{query}
+  From this new set, any literal may be selected; suppose it is
+  \literal{append X nil Z}.  Repeating the process above, the
+  SLDF-tree for~\literal{append X nil Z} is again found to be infinite
+  with a variant of this literal causing the loop.  Refining this
+  literal produces the new literals
+\begin{prolog}
+\CSet'=\{append nil nil Z, append (A_2:X_2) nil Z, append X nil nil,
+              append X nil (A_2:X_2)\}.
+\end{prolog}
+  However, all of these literals are covered by more general literals
+  in~$\CSet_0$ and so are excluded from~$\CSet_0$.  
+  
+  Now suppose~\literal{append X (A_1:X_1) Z} is selected
+  from~(\ref{cset:3:append}).  Again, the corresponding SLDF-tree
+  contains a loop.  Furthermore, all successive refinements to this
+  literal---\literal{append X (A_1:nil) Z}, 
+  \literal{append X (A_1:A_2:X_2) Z}, and so on---exhibit similar
+  looping behaviour.
+  This situation is dealt with by cutting-off further refinement when
+  the size of these terms reaches some finite bound: on reaching the
+  bound the the original literal is deemed infinite and it is removed,
+  along with its successors, from~$\CSet_0$.  Of course, this bound is
+  a heuristic and can mean that some literals with finite SLDF-trees
+  are excluded from the set.  Finally, $\CSet_0$ contains the literals
+  in~(\ref{set:append2}) that all have finite, though possibly
+  floundering, SLDF-trees.
+\end{example}
+
+Sometimes there can be an infinite number of literals in a call set
+that have finite SLDF-trees.  The following example illustrates this
+point.
+
+\begin{example}
+  \label{ex:3:rev1}
+  Consider the~\literal{reverse} program below.
+\begin{prolog}
+reverse nil nil :- .
+reverse (A:X) Y :- reverse X Z, append Z (A:nil) Y.
+\end{prolog}
+  By tracing through the algorithm of Figure~\ref{fig:3:algorithm},
+  the following call set is computed for~\literal{reverse}:
+\begin{prolog}
+\set{reverse nil Y, reverse (A_1:X_1) Y, reverse X nil, reverse X (A_1:nil),
+      reverse X (A_1:A_2:nil), reverse X (A_1:A_2:A_3:nil), \dots}
+\end{prolog}
+  In theory, the set is infinite: when the first argument
+  to~\literal{reverse} is a variable,the second argument must be
+  a~\emph{complete} list, i.e., one terminated with~\literal{nil}.
+  Since only finite lists may be represented by when-declarations, the
+  refinement is again cut-off at some bound but this time the literals
+  are included in the set.
+\end{example}
+
+The previous examples illustrate the limitations of the algorithm.
+Firstly, literals are deemed infinite using heuristics and, secondly,
+there may be an infinite number of literals in a call set.  In the
+latter case, there may be a general recursive scheme that describes
+such infinite sequences, like the idea of a \emph{complete} list in
+Example~\ref{ex:3:rev1}.  However, the algorithm itself does not
+provide a general method of spotting when arguments must be complete.
+The following example considers again the~\literal{qsort} predicate
+from Example~\ref{ex:3:qsort} and illustrates the practical problems
+with the algorithm.
+
+\begin{example}
+  \label{ex:3:qsort1}
+  The call set computed by the algorithm for predicate~\literal{qsort}
+  is:
+\begin{prolog}
+\set{qsort(\nil,Y), qsort([A_1|X_1],Y), qsort(X,\nil), qsort(X,[A_1]),
+       qsort(X,[A_1,A_2]), qsort(X,[A_1,A_2,A_3]),\dots}
+\end{prolog}
+  The value of the depth-bound on terms dictates the number of
+  admitted literals in the 
+  sequence~\literals{\{qsort(X,\nil), qsort(X,[A_1]), \dots\}}.  
+  If the bound is too small, e.g., the value~5, then queries like
+\begin{prolog}
+# :- qsort X [4,6,2,3,1,5].
+\end{prolog}
+  may flounder if the second argument exceeds the bound on the term
+  size.
+\end{example}
+
+The generic shape of an argument is of prime importance in coroutining
+computation rules, as Example~\ref{ex:3:qsort1} illustrates.  However,
+the algorithm of Figure~\ref{fig:3:algorithm} used to generate a call
+set for a program is not suitable for abstracting over terms in this
+way.  In fact, it is the very nature of coroutining that is to blame
+for this problem; coroutining is designed to compute incrementally,
+interleaving the resolution of subgoals depending on the
+instantiations of their variables.  Therefore, restricting attention
+to one resolution step at a time limits the ability to abstract
+naturally over the size of terms.  (In Chapter~\ref{chapter:5}, we
+introduce a computation rule that replaces the local nature of a
+coroutining computation rule with a global view of a literal's
+termination behaviour.  The call set, then, comprises literals whose
+SLD-resolution is guaranteed to terminate.)
+
+
+
+
+\section{Summary}
+
+In Chapter~\ref{chapter:2}, we identified a collection of requirements
+that are necessary for a language to support the style of
+compositional programming proposed in Chapter~\ref{chapter:1}.  One
+requirement was that the language should allow specifications to be
+phrased naturally in the syntax of the language, which requires the
+ability to define higher-order predicates.  In this chapter, we
+presented a curried syntax for the terms of a logic language that
+replaces the need for higher-order programming constructs to be
+introduced via extra-logical predicates, as is currently the case in
+languages such as Prolog and Mercury.  Moreover, we showed that the
+addition of curried terms to a language provides the same higher-order
+programming capability as that afforded by the
+extra-logical~\literal{call} predicate from Prolog.
+
+A second language requirement identified in Chapter~\ref{chapter:2} is
+that a compositional program should be able to be written without
+regard for the evaluation order employed by the language.  In this
+chapter we reviewed the notion of fair SLD-resolution and showed that
+it satisfied this language criterion by proving that every fair
+SLD-resolution of a goal terminates whenever any other SLD-resolution
+of the same goal would do so also.
+
+We also explained that, although the choice of computation rule alone
+affects the termination characteristics of a logic language, the
+choice of search strategy can help to augment the declarative nature
+of the language.  In particular, when a compositional program exhibits
+unbounded nondeterminism, a fair search strategy, like breadth-first
+search or depth-first iterative deepening, can ensure that solutions
+from all parts of the search tree are discovered, whereas an unfair
+search strategy, like depth-first search, may commit to enumerating an
+infinite number of related solutions contained in a restricted part of
+the search tree.
+
+Despite the theoretical elegance of fair SLD-resolution, we
+demonstrated that it suffers from poor efficiency behaviour when
+executing simple compositional programs.  Therefore, we reviewed two
+possible methods of overcoming the efficiency problems of fair
+SLD-resolution: a previous, though independent, treatment of fair
+SLD-resolution, called indexed fair SLD-resolution; and coroutining.
+However, we showed that both fell short of satisfying the desiderata
+for a compositional language.  Firstly, indexed fair SLD-resolution
+relied upon the use of heuristics to prune the search tree and
+required extra annotations to each program clause.  In the case of
+coroutining, it often computed a call set that was inadequate to allow
+efficient evaluation of compositional programs.  Moreover, the
+computed set was often `unsafe' in the sense that the resolution of a
+goal could terminate using an unsafe call set but may loop infinitely
+for any instantiation of it.  Therefore, when using coroutining it is
+difficult to predict whether a query will execute efficiently and
+whether it will terminate.
+

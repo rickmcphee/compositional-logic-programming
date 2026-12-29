@@ -1,0 +1,1066 @@
+\chapter{Tabling Logic Programs}
+\label{chapter:4}
+
+Fair SLD-resolution, which we reviewed in the previous chapter,
+constructs a finite SLD-tree for a query should any such tree exist.
+However, as discussed in Section~\ref{section:3:limits}, the
+practicalities of fair SLD-resolution can be less convincing than the
+theory suggests: the search tree for many fair computations can grow
+so large---yet still theoretically finite---that traversing the tree
+in reasonable time becomes practically impossible.  The perpetrator of
+this adverse efficiency behaviour is often the redundant evaluation of
+previously computed subgoals.  Moreover, we saw that another
+limitation of fair SLD-resolution, inherited from SLD-resolution, is
+its inability to terminate for left-recursive programs, of which many
+compositional programs are an instance.
+
+One possible solution to these problems is to record, or~\emph{table},
+the result of resolving each literal during an
+evaluation~\cite{CSW95,War92,TS86}.  Then, on repetitious calls to
+variants of these `tabled' literals, their solutions are obtained from
+the table rather than by recomputing them.  Tabling has already been
+integrated into some logic programming systems, such as
+XSB~\cite{SSW94}, and the reasons for doing so are two-fold: firstly,
+the class of terminating programs is extended beyond that possible
+under SLD-resolution by permitting left-recursive programs to
+terminate; secondly, redundant computation is eliminated since the
+solutions to previously computed literals are recorded in the table.
+Owing to these factors, tabling languages like XSB are extremely
+efficient, often executing programs in fewer resolution steps than in
+regular Prolog implementations.  However, systems like~XSB adopt the
+same left-to-right computation rule as Prolog and, consequently,
+inherit the same poor termination behaviour when executing
+compositional programs.
+
+In this chapter, we present a straightforward extension to an existing
+tabling system that uses the left-to-right computation
+rule~\cite{TS86} to perform~\emph{fair} tabled resolution instead.  We
+then employ fair tabled evaluation as the computation strategy of our
+compositional language and show that it overcomes the non-termination
+of left-recursive programs experienced when using fair SLD-resolution
+and also improves upon its execution efficiency.  However, we also
+discuss that the trade-off for this behaviour is that compositional
+programs are no longer guaranteed to terminate in the way that they
+are when executed using fair SLD-resolution.
+
+
+\section{Adding tabling to logic languages}
+
+Existing logic languages are incomplete for at least two reasons: the
+first is the left-to-right consideration of subgoals in a goal; and
+the second is due to entering a cycle in a single computation path
+where the same subgoal is satisfied infinitely many times.  One main
+reason for adopting tabulation techniques in logic languages like
+XSB~\cite{SSW94} is to avoid recomputing previously evaluated literals
+and, consequently, overcome the problem of entering cyclic
+evaluations.
+
+In analogy with techniques from functional programming~\cite{Bird80},
+tabling in logic programming involves recording the evaluation of
+literals during the course of a computation.  The situation is more
+complicated than in functional programming, however, since logic
+programs may have more than one solution.  Therefore, a table in logic
+language is regarded as a finite mapping from literals to sets of
+their answers.  The main motivation for adopting tabling in logic
+languages like~XSB is to increase their class of terminating programs
+by detecting, and removing, cyclic evaluations~\cite{War92}.  In such
+systems, it is a pleasant side-effect that redundant evaluation of
+subgoals is avoided.  However, we find the converse to be true: our
+motivation for adopting tabling rests with the elimination of
+redundant subcomputations since such behaviour is intrinsic to fair
+resolution.  Let us begin this section with a motivating example to
+develop an intuition for the tabled evaluation of logic programs.
+
+
+
+\subsection{An example tabled evaluation}
+
+Tabling broadens the class of programs for which a logic language can
+terminate beyond that of SLD-resolution.  Moreover, tabling can
+drastically improve the efficiency of execution of many programs by
+eliminating redundant computation.  In this section, we detail an
+example OLDT-resolution that illustrates both of these points.
+
+Consider the following program for the predicate~\literal{path} that
+determines the transitive relationships between the
+vertices~\literal{a}, \literal{b}, and~\literal{c} in a directed
+graph:
+\begin{prolog}
+arc a b :- .    arc b c :- .
+
+path X Z :- path X Y, path Y Z.
+path X Z :- arc X Z.
+\end{prolog}
+Even though the graph above is free of cycles, the SLD-resolution of
+any literal of~\literal{path} loops infinitely, irrespective of the
+choice of computation rule or the instantiation of the literal's
+arguments; such SLD-trees always contain a cyclic derivation since
+every literal of~\literal{path} introduces another~\literal{path}
+literal whose resolution depends on itself.  For example, consider the
+SLD-resolution of the query
+\begin{query}
+\label{query:4:path}
+# :- path a Z.
+\end{query}
+The SLD-tree of this query is depicted in Figure~\ref{fig:4:path:SLD}.
+\begin{boxfig}
+  \vskip2ex
+  \input{path-sld.tex}
+  \caption{The SLD-tree for~\literal{\#\If path~a~Z}.}
+  \label{fig:4:path:SLD}
+\end{boxfig}
+We can see from the figure that the SLD-resolution
+of~(\ref{query:4:path}) enters an infinite loop without finding any
+solutions.  Clearly, the culprit is the cyclic call to variants
+of~\literal{path a Z} along the left branch of the tree.  However, as
+illustrated below, OLDT-resolution is able to rectify this problem of
+infinite recursion and produce a terminating computation
+for~(\ref{query:4:path}).
+
+In a tabled evaluation, it often makes sense to restrict those
+predicates in a program whose computations are tabled.  For example,
+in the case of the program above, we choose not to table
+the~\literal{arc} predicate since it is defined solely in terms of
+facts, and so its computation will always terminate.  Indeed, existing
+implementations of tabled logic languages, like XSB, use dependency
+analysis to decide upon the set of predicates whose evaluation should
+be tabled.  These predicates, like~\literal{path} above, are referred
+to as `tabled predicates'.
+
+An OLDT-tree for a query is a forest of SLD-trees; the OLDT-tree
+of~(\ref{query:4:path}) is illustrated in
+Figure~\ref{fig:4:path:OLDT}.  The numbering of nodes in the tree
+helps identify paths in the derivation.  A node also labelled with~`*'
+identifies the first occurrence of a tabled predicate; we call such a
+node an~`answer node'.
+\begin{boxfig}
+  \addtolength\textheight{-15.31131pt}
+  \vbox to\textheight{
+    \vfill
+    \input{path-old.tex}
+    \vfill
+    \caption{The OLDT-tree for~\literal{\#\If path~a~Z}.}
+    \label{fig:4:path:OLDT}
+    }
+\end{boxfig}
+
+Since~\literal{path} is a tabled predicate and no variant
+of~\literal{path a Z} already occurs as the root of a tree, the tabled
+evaluation of~(\ref{query:4:path}) commences by creating an answer
+node, i.e., node~0*, with root~\literal{\#:-path a Z}.  Using
+depth-first search, \literal{path a Z} is resolved with the first of
+its program clauses to generate node~1.  From here, the leftmost
+literal \literal{path a Y} is selected only to discover that it is a
+variant of the answer node~0*.  Node~1 is called an `active node' and
+its further evaluation is delayed until answers have been discovered
+for~\literal{path a Y} via the answer node~0*.
+
+Since no progress from node~1 can be made for the time being, we
+backtrack to node~0* and perform a resolution with the second program
+clause of~\literal{path}.  This step generates node~2 
+and~\literal{arc a Z} is selected for resolution.  As mentioned
+earlier, \literal{arc} is defined solely in terms of facts and there
+is no benefit to be gained by tabling its execution.  Node~2 is called
+an `interior node' and a resolution step is performed on it.  We
+arrive at node~3 to discover a refutation for~\literal{path a Z}.  At
+this point, the answer~\literal{path a b} for 
+literal~\literal{path a Z} is inserted into the table to obtain
+\begin{query}
+\label{table:4:path1}
+path a Z\mapsto\set{path a b}
+\end{query}
+
+Next, we backtrack to the delayed, active node~1.  On re-encountering
+an active node, the action taken depends upon the state of the table:
+any answers that have been entered into the table since the previous
+visit to the active node are applied to its goal; conversely, if no
+new answers have appeared in the table then the active node simply
+fails, provided the associated answer node is `completely evaluated'.
+We formalise the concept of an answer node being completely evaluated
+later in the chapter.  Here, there is an answer for~\literal{path a Z}
+in table~(\ref{table:4:path1}), and it is used to obtain node~4.
+Since a variant of~\literal{path b Z} does not already form the root
+of a tree, node~4* is identified as an answer node.  
+
+The computation from node~4* continues and node~5 is generated.
+Again, node~5 is an active node and it is delayed until answers
+for~\literal{path b Z} have been found elsewhere.  We backtrack to
+node~4*, and derive nodes~6 and~7 which provide a refutation
+for~\literal{path b Z}.  The table~(\ref{table:4:path1}) is extended
+with this solution, resulting in
+\begin{query}
+\label{table:4:path2}
+\begin{gathered}
+path a Z\mapsto\set{path a b}\\
+path b Z\mapsto\set{path b c}
+\end{gathered}
+\end{query}
+We now return to node~5 with one new answer for~\literal{path b Z}
+entered in the table.  Using this answer, node~8 is formed with
+node~8* as its corresponding answer node.  The development of this
+tree is similar to that of node~4*, first delaying node~9 but this
+time failing at node~10.  We backtrack to node~9 but there are no
+answers for literal~\literal{path c Y} in the table.  Since the tree
+for~\literal{path c Z} is completely evaluated---it has been resolved
+with all program clauses and its only remaining child is cyclic---the
+delayed node~9 fails, terminating the tree of node~8*.  At this
+point, node~8* is identified as a `complete node'.
+
+Now all the remaining nodes in the collection of trees are active,
+namely nodes~8 and~4.  Backtracking from node~8* to node~8, the
+table is examined only to find that no answers exist 
+for~\literal{path c Z} and so node~8 fails.  Consequently, node~4* is
+deemed a complete node and we backtrack to node~4.  This time, a
+previously untried answer for~\literal{path b Z} exists in the table.
+Using this, a refutation is discovered for~\literal{path a Z}, the new
+answer being~\literal{path a c}.  The success of this refutation
+depends on whether a variant of the new answer has been discovered
+previously for~\literal{path a Z}.  After checking
+table~(\ref{table:4:path2}), we see that the answer~\literal{path a c}
+does not appear so it is indeed a new answer.  Adding this to the
+table results in 
+\begin{query}
+\label{table:4:path3}
+\begin{gathered}
+path a Z\mapsto\set{path a b, path a c}\\
+path b Z\mapsto\set{path b c}
+\end{gathered}
+\end{query}
+
+Tracing back up the tree, the second answer for~\literal{path a Y} is
+applied to node~1, creating node~11.  Now, the 
+literal~\literal{path c Z} is the root of a complete node but has no
+answers in the table.  Therefore, \literal{path c Z} is a
+finitely-failed literal and so node~11 fails.  At this point, all
+possible answers for node~0* have been generated and the resolution of
+the original query~(\ref{query:4:path}) terminates with the following
+substitutions for~\literal{Z}:
+\begin{prolog}
+Z = b;
+Z = c;
+no.
+\end{prolog}
+Therefore, OLDT-resolution has constructed a finite OLDT-tree when the
+corresponding SLD-tree is infinite.  
+
+
+\subsection{The left-to-right computation rule in tabled evaluation}
+
+A logic language that uses tabled evaluation is guaranteed to
+terminate if an SLD-resolution using the same computation rule would
+make only finitely many different calls and generate only finitely
+many different answers~\cite{War92}.  Therefore, tabling eliminates
+non-termination due to making the same call infinitely many times---as
+was the case with query~(\ref{query:4:path})---resulting in the
+termination of a larger class of programs than SLD-resolution alone.
+Nevertheless, a tabling system that employs the left-to-right
+computation rule, as is the case with XSB~\cite{SSW94}, is still
+susceptible to the inherent problem of building infinite search trees.
+Let us now discuss an example which illustrates this problem in the
+context of tabled evaluation.
+
+\begin{example}
+  \label{ex:4:add}
+  Consider the program to add Peano natural numbers:
+\begin{prolog}
+add 0 N N :- .
+add (s M) N (s K) :- add M N K.
+\end{prolog}
+  and the following query, where the value 50 abbreviates the
+  corresponding Peano natural number:
+\begin{query}
+\label{query:4:add}
+# :- add M N K, add M N 50.
+\end{query}
+  The tabled execution of this query using a
+  left-to-right computation rule will not terminate.  To explain why,
+  consider the evaluation of the leftmost literal~\literal{add M N K},
+  only.  The first resolution step produces a refutation
+  for~\literal{add M N K} with the answer literal~\literal{add 0 N N}.
+  After the next resolution step, the search tree rooted 
+  at~\literal{add M N K} is
+  \begin{center}
+    \input{add1.tex}
+  \end{center}
+  Node~2 is active since the literal~\literal{add M_1 N_1 K_1} is a
+  variant of~\literal{add M N K}.  However, an answer exists in the
+  table for this variant, namely~\literal{add 0 N N}.  On returning
+  this answer to node~2, the above tree becomes
+  \begin{center}
+    \input{add2.tex}
+  \end{center}
+  with a new refutation at node~3 and associated
+  answer~\literal{add~1~N_2~(s~N_2)}.  This answer does not already
+  appear in the table so it is inserted there.  The resolution
+  proceeds again from node~2 with the new answer returned to it.  Each
+  subsequent resolution step produces a new, distinct answer that
+  is used to produce yet another new answer.  Since there are an
+  infinite number of triples~\literal{(M,N,K)} such
+  that~\literal{M+N=K}, the tabled resolution attempts to enumerate
+  them all which forces non-termination of the query.
+\end{example}
+
+The main problem in the example above is that the leftmost, infinite
+subgoal is always selected for resolution over the rightmost, finite
+one.  In terms of producing terminating computations---necessary for
+compositional programming---we require the ability to select literals
+other than the leftmost one.  We identify such a class of flexible
+rules for tabled evaluation in the following section.
+
+%One criterion that could be employed to select a literal is whether
+%its tabled resolution terminates, i.e., becomes completely evaluated,
+%in a finite number of resolution steps.
+
+
+\subsection{Flexible computation rules in tabled evaluation}
+
+The tabled evaluation of logic programs described by~\cite{TS86}
+enforces the use of the left-to-right computation rule.  However, as
+we saw in the previous section, this computation rule is undesirable
+for the execution of compositional programs since it can cause them to
+loop infinitely.  We saw in Chapter~\ref{chapter:3} that a fair
+computation strategy is preferable since it permits such programs to
+terminate whenever possible.  However, a concept of fairness for
+tabled evaluation, analogous to that for fair SLD-resolution, cannot
+be obtained by simply adopting the breadth-first computation rule.
+
+The reason for this is that tabled evaluation imposes a restriction on
+the computation rules that can be used naturally with it.
+Specifically, tabling permits the use of any~\emph{arbitrary}
+but~\emph{fixed} computation rule.  By arbitrary, we mean that any
+literal can be selected initially from a goal.  The fixed requirement
+means that, at subsequent resolution steps, the further arbitrary
+selection of literals is restricted to only those literals introduced
+at the previous resolution step.  The reason for the above restriction
+is that a tabled evaluation must be able to detect precisely when a
+refutation for an individual literal occurs and, hence, when its
+answer has been computed so that it may be inserted into the table.
+The following example illustrates this important but subtle point.
+
+\begin{example}
+  Consider the simple logic program below:
+\begin{prolog}
+q X :- .
+p Y :- q Y.
+r Z Z :- .
+\end{prolog}
+  Let us consider a tabled evaluation of the following query using an
+  arbitrary, but not fixed, computation rule:
+\begin{prolog}
+# :- p X, r X a.
+\end{prolog}
+  Suppose the literal~\literal{p X} is selected in the first
+  resolution step.  Then we obtain the new goal:
+\begin{prolog}
+# :- q X, r X a.
+\end{prolog}
+  A computation rule with a fixed requirement would permit only the
+  literal~\literal{q X} to be selected at the subsequent resolution
+  step.  However, as there is no fixed requirement on the current
+  rule, let us select the literal~\literal{r X a} for resolution,
+  which produces the following resolvent:
+\begin{prolog}
+# :- q a.
+\end{prolog}
+  The resolution of this literal results in a refutation with the
+  answer substitution~$\set{\single Xa}$ which is too specific to be
+  an answer substitution for~\literal{p X}.
+  
+  On the other hand, a fixed computation rule would permit the
+  selection of only~\literal{q X} since it was introduced at the
+  previous resolution step.  Resolving this literal results
+  immediately in a refutation of it and, implicitly, in a refutation
+  of~\literal{p X} with the identity substitution as its answer
+  substitution.  Therefore, we are able to insert~\literal{p X} into
+  the table as a genuine answer for~\literal{p X}.
+\end{example}
+
+Technically, by ensuring that a computation rule adopts the fixed
+requirement, we can apply the notion of a `subrefutation', defined in
+the following section, which allows us to identify precisely the
+answers for each resolved literal that can then be inserted into the
+table.
+
+
+
+\subsection{OLD-resolution}
+
+In this section, the original definition of OLD-resolution (Ordered
+selection using Linear resolution for Definite clauses), due
+to~\cite{TS86}, is generalised to use any arbitrary but fixed
+computation rule which lends more flexibility in the selection of
+literals than with the left-to-right computation rule.  The
+modification to OLD-resolution, presented below, is couched simply as
+an SLD-resolution using the left-to-right computation rule
+(Definition~\ref{def:2:SLD}) but where the order of the literals
+introduced at each resolution step is permuted; the permutation
+satisfies the arbitrary requirement of the computation rule since it
+dictates the order in which literals will be selected for resolution
+at subsequent steps.  Moreover, by ensuring that the permutation of
+these literals is placed at the front of the resolvent, the fixed
+requirement of the computation rule is also achieved.
+
+In other words, the modification to OLD-resolution makes explicit the
+restricted selection of subgoals---subgoals not introduced at the
+previous resolution step may only be selected once the current
+derivation is complete---yet permits any newly introduced literal to
+be selected at the next resolution step.  The generalised form of
+OLD-resolution defined below differs from the original one
+by~\cite{TS86} in that the order of introduced subgoals may be
+permuted.
+
+\begin{definition}[OLD-resolution]
+  \label{def:4:OLD}
+  Let $C=A\If B_1,\dots,B_m$, for~$m\geq0$, be a definite clause and
+  $G=\goal{A_1,\dots,A_n}$ a goal.  Moreover, suppose that~$A_1$ and
+  $A$ are unifiable with most general unifier~$\phi$.  Then, the
+  selected literal is $A_1$ and the~\emph{OLD-resolvent} of~$C$
+  and~$G$ is the goal
+  \begin{equation*}
+    G'=(\goal{Q, A_2,\dots,A_n})[\phi]
+  \end{equation*}
+  where~$Q$ is some permutation of the literals~$B_1,\dots,B_m$.  The
+  substitution~$\phi$ is called the~\emph{substitution of the
+    OLD-resolution}.
+\end{definition}
+
+The following definitions related to OLD-resolution are almost
+identical to those for SLD-resolution which were reviewed in
+Section~\ref{section:2:SLD}.  For example, an OLD-derivation is
+analogous to an SLD-derivation from Definition~\ref{def:2:SLDder} in
+that an~OLD-derivation is a sequence of triples that records the
+following for each OLD-resolution step: the current OLD-resolvent; the
+program clause used to resolve against the selected literal in the
+current resolvent; and the substitution of the OLD-resolution.  The
+only difference between an OLD-derivation and an SLD-derivation is
+that the initial goal in an OLD-derivation can be a permutation of the
+actual goal, corresponding to the order in which literals are selected
+by the arbitrary computation rule.
+
+An OLD-refutation is exactly an SLD-refutation, given earlier in
+Definition~\ref{def:2:SLDrefute}.  Moreover, it is easy to see that
+OLD-resolution using a left-to-right computation rule is precisely
+SLD-resolution (Definition~\ref{def:2:SLD}).  Also, the search tree
+formed from an OLD-resolution, i.e., an OLD-tree, is simply an
+SLD-tree from Definition~\ref{def:2:SLDtrees}.  Again, the soundness
+and completeness of OLD-resolution follow directly from that of
+standard SLD-resolution~\cite{Hog90,Llo87,AvE82}.
+
+Despite the similarities of OLD-resolution to SLD-resolution, the
+notion of an~\emph{OLD-subrefutation} is particular to OLD-resolution.
+An OLD-subrefutation is a manifestation of the fixed requirement of a
+computation rule and allows the tabled evaluation of a query to be
+visualised as the resolution of each subgoal in a goal independently.
+Subrefutations make it possible to determine the correct answers for
+each subgoal, which can then be inserted into the table; we elaborate
+on this point in the following section.  The definition of an
+OLD-subrefutation is due to~\cite{TS86} and is repeated below.
+
+\begin{definition}[OLD-subrefutation]
+  \label{def:4:OLDsub}
+  Let $D$ be an OLD-derivation and~$T$ a triple in~$D$ with
+  goal~$G=\goal{A_1,\dots,A_n}$, for~$n\geq1$.  Furthermore, let~$T'$
+  be a descendant of~$T$ in~$D$ with
+  goal~$(\goal{A_{k+1},\dots,A_n})[\phi]$, for~$k<n$ and~$\phi$ some
+  substitution.  Clearly, the path from~$T$ to~$T'$ can be considered
+  as a refutation of~$\goal{A_1,\dots,A_k}$ by neglecting the
+  (instantiated versions of) literals~$A_{k+1},\dots,A_n$ in each
+  intermediate triple.  Such a refutation is called
+  a~\emph{subrefutation of}~$\goal{A_1,\dots,A_k}$.  When~$k=1$ the
+  refutation is called a~\emph{unit subrefutation}.
+\end{definition}
+
+A unit subrefutation allows the refutation of a particular subgoal in
+a goal to be considered in isolation from the remaining subgoals in
+the goal.  With an eye towards tabling the answers of a literal, it is
+the answer substitutions obtained from unit subrefutations that are
+used to populate the table with `answer literals'.  To explain,
+suppose a node in an OLD-tree is labelled
+with~$G=\goal{A_1,\dots,A_n}$ and has a
+descendant~$G'=(\goal{A_2,\dots,A_n})[\phi]$, for some
+substitution~$\phi$.  Then, according to
+Definition~\ref{def:4:OLDsub}, the path between these two nodes
+constitutes a unit subrefutation of~$\goal{A_1}$.  
+
+Moreover, the literal~\literal{A_1[\phi]} is an answer literal
+for~\literal{A_1} and should, therefore, be inserted in the table.
+Conceptually, any bindings determined for variables in~$A_1$ by the
+unit subrefutation can be viewed as being `withheld' from the
+remaining subgoals~$A_2,\dots,A_n$ in~$G$ until the refutation
+of~$A_1$ is complete since none of~$A_2,\dots,A_n$ have been selected
+for resolution.  The notion of a subrefutation is central in the
+formulation of OLDT-resolution which we review in the following
+section.
+
+
+
+\subsection{OLDT-resolution}
+\label{section:4:OLDT}
+
+OLDT-resolution (OLD-resolution with Tabling) was originally
+introduced by~\cite{TS86}, and later reconsidered by~\cite{War92}, to
+eliminate an incompleteness of Prolog caused by evaluating an infinite
+number of calls to the same literal during a derivation.  Tabling is
+able to do so by avoiding the redundant resolution of literals that
+have already been resolved by obtaining their solutions from the
+table.
+
+In the previous section, we modified the original definition of
+OLD-resolution to use any arbitrary but fixed computation rule, as
+opposed to the left-to-right one.  In the current section, we permeate
+this modification through the original definition of OLDT-resolution
+and make the routine revisions to the completeness proof of
+OLDT-resolution which was originally formulated by~\cite{TS86} for the
+left-to-right computation rule.  We begin by reviewing the standard
+definitions of an answer literal and a table, which have been given
+previously by~\cite{War92,TS86}.
+
+\begin{definition}[Answer literal]
+  For some literal~$A$, suppose that~$\goal{A}$ has an OLD-refutation
+  with answer substitution~$\phi$.  We call~$A[\phi]$ an~\emph{answer
+    literal} (or just~\emph{answer}) for~$A$.
+\end{definition}
+\hyperrefskipvspace
+\begin{definition}[Table]
+  \label{def:4:table}
+  A~\emph{table} is a finite mapping taking literals to sets of their
+  answer literals.  A~\emph{tabled} predicate is one whose answers
+  will be place in the table, otherwise it is a~\emph{non-tabled}
+  predicate.  Furthermore, suppose~$N$ is a node in an OLD-tree,
+  labelled with a goal~$G$.  Node~$N$ is called~\emph{active} if the
+  selected literal in~$G$ is a tabled predicate, or~\emph{interior} if
+  it is non-tabled.
+\end{definition}
+
+OLDT-resolution can be viewed as the growth of a forest of OLD-trees.
+Each OLD-tree in the forest is rooted at a node labelled with a goal
+containing only one subgoal.  For each tabled literal~$A$, only one
+OLD-tree may exist with a variant of~$A$ as its root.  The root node
+is called the~\emph{answer} node for~$A$.  Only answer and interior
+nodes are resolved with clauses from the program; any other variants
+of an answer node are resolved with the answer literals computed by
+the answer node.  The definition of OLDT-resolution, due
+to~\cite{TS86}, formalises this process and is repeated below.
+
+\begin{definition}[OLDT-resolution]
+  \label{def:4:OLDT}
+  Let~$P$ be a program, $F$~a forest of OLD-trees, and~$N$ a node in
+  some tree in~$F$~labelled with $G=\goal{A_1,\dots,A_n}$,
+  for~$n\geq0$.  Furthermore, let~$T$ be a table.  An OLDT-resolution
+  step consists of one of the following actions:
+  \begin{description}    \setlength\itemsep{0pt}
+  \item[\emph{Answer registration}] Suppose that~$n=0$ and that the
+    root of the tree containing~$N$ is labelled with~$\goal{B}$, for
+    some literal~$B$.  Then the path from~$\goal{B}$ to~$N$ is a
+    refutation of~$B$.  Let the answer literal be~$B'$ which is added
+    to the answers for~$B$ in~$T$ unless a variant of~$B'$ already
+    exists there.
+  \item[\emph{Program clause resolution}] Suppose that~$N$ is either
+    an~\emph{interior} or~\emph{answer} node.  Perform a previously
+    untried OLD-resolution step on the goal~$G$.
+  \item[\emph{Answer clause resolution}] Suppose that~$N$
+    is~\emph{active} and its selected literal~$A_1$ appears as the
+    root of an OLD-tree in~$F$.  Then resolve against~$A_1$ a
+    previously untried answer of~$A_1$ from~$T$.
+  \item[\emph{Sprout}] Suppose that~$N$ is active and its selected
+    literal~$A_1$ does not appear as the root of an OLD-tree in~$F$.
+    Then create a new OLD-tree with root~$A_1$.
+  \item[\emph{Completion}] Suppose~$N$ is the root of a tree that has
+    been~\emph{completely evaluated}.  Then identify~$N$ as
+    a~\emph{complete} node.
+  \end{description}
+\end{definition}
+
+The following notion of an answer node being completely evaluated was
+used in the definition of OLDT-resolution and is standard
+from~\cite{War92}.  Essentially, a subgoal is completely evaluated if
+all possible operations have been performed on its nodes and has,
+therefore, computed all its possible answers.
+
+\begin{definition}[Completely evaluated]
+  Let~$P$ be a program, $F$ a forest of OLD-trees, $T$ a table,
+  and~$R$ a tree in~$F$ whose root is labelled~\goal{A}.  We say
+  that~$R$ is~\emph{completely evaluated} if it satisfies the
+  following conditions: (1)~for each clause in~$P$ that unifies
+  with~$A$, there is a child from the root corresponding to the
+  resolution step; (2)~for each active node~$N$ in~$R$ with selected
+  literal~$B$ then, for each answer~$B'$ for~$B$ in~$T$, there is a
+  child from~$N$ corresponding to the resolution of~$B'\If$ and~$B$;
+  and~(3) for each interior node~$N$ in~$R$ with selected literal~$B$
+  then, for each clause in~$P$ that unifies with~$B$, there is a child
+  from~$N$ corresponding to the resolution step.
+\end{definition}
+
+Intuitively, it is not difficult to see that OLDT-resolution is a
+correct resolution strategy: for each derivation path in an
+OLDT-resolution, there will be a corresponding derivation in an
+OLD-resolution constructed by replacing each answer clause resolution
+step of a literal with its entire tree.  Conversely, any path in an
+OLD-resolution will correspond to a path in an OLDT-resolution, the
+only difference being that repeated OLD-derivations will appear only
+once in the OLDT-resolution.  The following lemma characterises this
+behaviour and forms the basis of the soundness and completeness
+conditions for OLDT-resolution.  The lemma and its proof are
+originally due to~\cite{TS86} although the versions below are adapted
+to take account of the modified form of OLD-resolution from
+Definition~\ref{def:4:OLD}.
+
+\begin{lemma}
+  \label{lemma:4:OLDT}
+  Let~$P$ be a program, $F$ a forest of OLD-trees,
+  $G=\goal{A_1,\dots,A_n}$, for~$n\geq1$, a goal, and~$r$ an
+  OLD-subrefutation of~$G$.  Suppose that~$N$ is a node in a tree
+  of~$F$ labelled with~$G'=\goal{B_1,\dots,B_m}$, for~$m\geq n$, such
+  that each~$B_i$, for~$1\leq i\leq n$, is a variant of~$A_i$.  Then
+  there exists an OLDT-subrefutation of~$G'$ in~$F$.
+\end{lemma}
+\begin{proof}
+  The proof is by induction on the length of the refutation~$r$, i.e.,
+  the number of resolution steps in~$r$.  For~$r$ of length~$1$,
+  then~$r$ is a refutation of~$\#:-$ which is always satisfied.  For
+  the length of~$r>1$, we consider whether~$N$ is an active or answer
+  node.
+  
+  \emph{Case 1: $N$ is an active node}.  There must exist an answer
+  node~$N'$ in~$F$ labelled with~$\goal{B_1'}$, a variant of~$B_1$.
+  Now, consider the initial portion~$r_1$ of~$r$ corresponding to the
+  subrefutation of~$\#\If A_1$.  Since the length of~$r_1<r$,
+  and~$A_1$, $B_1$ and~$B_1'$ are variants, the induction hypothesis
+  dictates that we have an OLDT-subrefutation of~$B_1'$, with
+  answer~$B_1''$, from node~$N'$.  Therefore, by~\emph{answer
+    registration}, $B_1''$ appears in the table.
+  
+  Suppose~$A_1''$ is the answer of~$r_1$.  Then~$A_1''\If$
+  and~$\goal{A_1,\dots,A_n}$ have an
+  OLD-resolvent~$\goal{A_2',\dots,A_n'}$.  Moreover, since~$B_1''$
+  and~$B_1,\dots,B_n$ are respective instances of~$A_1''$
+  and~$A_1,\dots,A_n$, we obtain, by~\emph{answer clause resolution},
+  the node~$M$ labelled with the variant
+  OLD-resolvent~$\goal{B_2',\dots,B_n'}$.  Therefore, we can construct
+  the OLDT-subrefutation of~$\#\If B_1$ from~$N$ to~$M$ in~$F$.
+  
+  The remaining portion~$r_2$ of~$r$ is a OLDT-subrefutation
+  of~$A_2',\dots,A_n'$.  Again, the length of~$r_2<r$ and, by the
+  induction hypothesis, we have the OLDT-subrefutation~$s$
+  of~$B_2',\dots,B_n'$ in~$F$ from node~$M$.  The path from~$N$
+  to~$M$, followed by~$s$, constitutes the required subrefutation
+  of~$B_1,\dots,B_n$.
+  
+  \emph{Case 2: $N$ is other than an active node}.  Let~$C=A\If Q$ be
+  a definite clause, such that~$Q$ is some permutation of the
+  literals~$\set{L_1,\dots,L_k}$ for~$k\geq0$, and~$A_1$ and~$A$ are
+  unifiable.  Then the first child node in~$r$ is the
+  OLD-resolvent~$\#\If L_1',\dots,L_k',A_2',\dots,A_n'$ of~$C$ and~$G$
+  which has a subrefutation~$r'$, i.e., the remaining subrefutation
+  of~$r$.  The label of~$N$, then, is OLDT-resolvable
+  using~\emph{program clause resolution}, producing a node~$M$
+  labelled with the variant goal~$\#\If
+  L_1'',\dots,L_k'',B_2',\dots,B_n'$.  By the induction hypothesis, we
+  have a subrefutation~$s$ of~$\#\If L_1'',\dots,L_k'',B_2',\dots,
+  B_n'$ from node~$M$ in~$F$.  The path from~$N$ to~$M$, followed
+  by~$s$, constitutes the subrefutation of~$B_1,\dots,B_n$.
+\end{proof}
+
+The completeness of OLDT-resolution is a direct consequence of the
+completeness of OLD-resolution: for any OLD-refutation of a goal~$G$,
+Lemma~\ref{lemma:4:OLDT} states that an equivalent OLDT-refutation
+of~$G$ must also exist in the OLDT-tree of~$G$.  The soundness and
+completeness results of OLDT-resolution have been presented previously
+by~\cite{TS86}.  
+
+
+
+\section{Fairness in tabled evaluations}
+\label{section:4:fairOLDT}
+
+So far in this chapter, we have developed a basic extension to the
+existing work on tabled evaluation so that we may deploy more flexible
+computation rules to overcome the limitations of the left-to-right
+one.  The problem exists, however, of determining which literal to
+select for resolution so that the computation will terminate whenever
+any other tabling system would do so also; recall from the desiderata
+of a compositional language from Chapter~\ref{chapter:2} that this
+termination property is essential to permit programs to be written
+without regard for the language's evaluation order.
+
+In the current section, we address this outstanding issue by
+introducing a novel computation strategy, called~\emph{fair
+  OLDT-resolution}, which evaluates each literal in a
+goal~\emph{simultaneously} until the first completely evaluated (or
+terminating) literal is discovered.  By doing so, fair OLDT-resolution
+overcomes the poor termination behaviour of the left-to-right
+computation rule and increases the class of terminating tabled
+programs beyond that of existing tabling systems, like
+XSB~\cite{SSW94}.
+
+A trade-off is made, however, in fair OLDT-resolution between
+achieving better termination behaviour than in existing tabling
+systems versus the development of subgoals that do not contribute
+meaningfully to the resolution.  Nevertheless, we demonstrate in this
+section that fair OLDT-resolution can provide better practical
+efficiency than fair SLD-resolution when executing compositional
+programs.  (In the subsequent chapter, we rectify this trade-off by
+developing an evaluation mechanism for logic programs that employs a
+static analysis to indicate in advance whether the resolution of a
+given literal will terminate.)
+
+
+\subsection{Fair OLDT-resolution}
+
+The development of a subgoal in OLDT-resolution can be viewed as a
+sequential process that may spawn child processes where each child
+process is a new OLD-tree.  From the description of OLDT-resolution in
+Section~\ref{section:4:OLDT}, such child processes are selected for
+development by the computation rule (via the~\emph{sprout} component
+of Definition~\ref{def:4:OLDT}).  The left-to-right computation rule
+develops each child process~\emph{eagerly}, i.e., as soon as it is
+created, since the subgoal selected by the sprouting transformation is
+fixed.  
+
+However, a fair selection of a subgoal's child processes can be
+imposed such that a particular child is not further developed until
+its parent process has sprouted all of its remaining child processes.
+In effect, the computation rule is changed from depth-first to
+breadth-first.  A simple alteration to the sprouting transformation of
+Definition~\ref{def:4:OLDT} suffices to permit the fair development of
+OLD-trees.
+
+\begin{definition}[Fair OLDT-resolution]
+  \label{def:4:fairOLDT}
+  Let~$P$ be a program, $F$~a forest of OLD-trees, and~$N$ a node in
+  some tree in~$F$~labelled with $G=\goal{A_1,\dots,A_n}$,
+  for~$n\geq1$.  Fair OLDT-resolution is identical to OLDT-resolution
+  (Definition~\ref{def:4:OLDT}) in all but the following case:
+  \begin{description} \setlength\itemsep{0pt}
+  \item[\emph{Sprout}] Suppose that~$N$ is \emph{active}.  Then, for
+    each~$1\leq i\leq n$, add to~$F$ a new OLD-tree with root~$A_i$ if
+    such an OLD-tree does not already exist in~$F$.
+  \end{description}
+  Moreover, every node~$N$ in the forest~$F$ is selected for
+  OLDT-resolution after a finite number of steps.
+\end{definition}
+
+The behaviour of fair OLDT-resolution is characterised by the
+following novel lemma which provides an analogous result for fair
+OLDT-resolution as Lemma~\ref{lemma:3:fairSLD} does for fair
+SLD-resolution.  The lemma states that the fair OLDT-resolution of a
+query is guaranteed to terminate whenever any other OLDT-resolution
+for the query terminates also.  In other words, this result ensures
+that the termination behaviour of a compositional program when
+executed using fair OLDT-resolution is independent of the manner in
+which it was composed from other ones.
+
+\begin{lemma}
+  \label{lemma:4:fairOLDT}
+  For a program~$P$ and a goal~$G$, if there exists an infinite fair
+  OLDT-tree for~$P\cup\set{G}$ then every OLDT-tree for~$P\cup\set{G}$
+  is infinite.
+\end{lemma}
+\begin{proof}
+  Let~$D=G_1,G_2,\dots$, be an infinite, fair OLDT-derivation in the
+  fair OLDT-tree for~$P\cup\set{G}$, and let~$R$ be some arbitrary but
+  fixed computation rule.  It suffices to show that~$D$ can be
+  transformed into some other infinite OLDT-derivation that uses~$R$
+  as its computation rule.  The proof is identical to that of
+  Lemma~\ref{lemma:3:fairSLD} except for the following simple
+  consideration: any literal~$A$ in a goal is effectively selected in
+  a fair OLDT-resolution only if it forms the root of a unit
+  subrefutation, since each literal is developed simultaneously until
+  the first unit subrefutation is discovered.  Now, as unit
+  subrefutations are finite, we are able to apply the switching lemma
+  as desired and the proof of Lemma~\ref{lemma:3:fairSLD} applies.
+\end{proof}
+
+Adopting fair OLDT-resolution in a compositional language can overcome
+the often poor efficiency behaviour of fair SLD-resolution experienced
+when executing programs.  The main reason for the improved efficiency
+is that redundant computation, which is prevalent in fair
+SLD-resolution, is eliminated by tabled evaluation.
+Example~\ref{ex:3:frontier}, from the previous chapter, illustrated
+the adverse effect of redundant computation during the fair
+SLD-resolution of the program
+\begin{prolog}
+frontier (tip A) (A:nil) :- .
+frontier (bin S T) Z :- 
+     frontier S (A:X), frontier T (B:Y), append (A:X) (B:Y) Z.
+\end{prolog}
+and the query
+\begin{prolog}
+# :- frontier T ``abcde".
+\end{prolog}
+%"
+The redundancy in this case is due to the vast number of repeated
+calls to variants of~\literal{frontier T (A:X)}.  In this case, fair
+OLDT-resolution avoids the redundant calls---effectively pruning them
+from the OLD-tree---and, thus, restores efficient execution.  This
+desirable behaviour of fair OLDT-resolution is also observable during
+the execution of more elaborate compositional programs as discussed
+further in Chapter~\ref{chapter:6}.
+
+Fair OLDT-resolution also addresses the problem found in
+SLD-resolution of entering cyclic derivations when evaluating
+left-recursive programs.  For example, in the case of
+Example~\ref{ex:3:close}, the fair OLDT-resolution of
+\begin{prolog}
+# :- close succ 0 A.
+\end{prolog}
+reports the single solution~$A=0$ and then terminates whereas the fair
+SLD-resolution of this query loops infinitely.
+
+
+
+\subsection{Efficiency considerations in fair OLDT-resolution}
+
+In an OLDT-resolution, active nodes can be selected for resolution
+independently of their corresponding answer node.  As a result, there
+exists an intrinsic asynchrony between the generation of answers by an
+answer node and the consumption of answers by an active node.
+Moreover, answers can be consumed by an active node in many different
+ways: the particular method is prescribed by the~\emph{scheduling
+strategy}~\cite{FSW96} and the choice of scheduling strategy can
+greatly influence the efficiency of a tabled evaluation.  The
+scheduling strategy adopted in OLDT-resolution is analogous to the
+search strategy in SLD-resolution.  We now discuss the scheduling
+strategy preferable in an implementation of fair OLDT-resolution, like
+the one presented in Appendix~\ref{app:B}.
+
+Definition~\ref{def:4:fairOLDT} above describes fair OLDT-resolution
+as the growth of a forest of OLD-trees such that the construction of a
+particular OLD-tree does not proceed indefinitely while other
+OLD-trees are waiting.  However, by developing the OLD-tree for each
+subgoal in a goal---rather than, say, the leftmost one only---many
+irrelevant answers will be computed for some subgoals, e.g., the
+infinite ones.  In other words, returning the answers discovered for a
+subgoal before it is completely evaluated may introduce many OLD-trees
+into the forest that are destined to fail yet, owing to fairness, must
+be developed nevertheless.  Consequently, much unnecessary computation
+can be avoided by delaying the return of answers from a subgoal to a
+goal until the subgoal is completely evaluated.  The scheduling
+strategy which behaves in this manner is a variant of~\emph{local
+  scheduling}, introduced by~\cite{FSW96}, and is a natural companion
+to the breadth-first computation rule of fair OLDT-resolution.  
+
+A second phenomenon arises in any implementation of fair
+OLDT-resolution which requires careful consideration: the
+breadth-first computation rule of fair OLDT-resolution sprouts every
+subgoal in a goal, resulting in a forest that often contains more
+OLD-trees than one created by, say, a depth-first rule.  Moreover, as
+answers are returned from a completely evaluated subgoal to a goal,
+the remaining subgoals in that goal become instantiated.  As a result,
+some answer nodes in the forest may no longer have any corresponding
+active nodes.  In other words, some answer nodes may become
+`disconnected' from the OLDT-resolution of the original goal and it
+makes little sense to continue to develop them in an actual
+implementation.  The following example illustrates this subtle point.
+
+\begin{example}
+  Consider again the following query from Example~\ref{ex:4:add}:
+\begin{prolog}
+# :- add M N K, add M N 50.
+\end{prolog}
+  This time, let us proceed with its evaluation using fair
+  OLDT-resolution.  Initially, the OLD-trees for both subgoals, i.e,
+  \literal{add M N K} and~\literal{add M N 50}, are sprouted.
+  However, only the latter subgoal terminates and, once it becomes
+  completely evaluated, its answers can be supplied to the remaining
+  subgoal~\literal{add M N K}.  Each answer updates this literal to
+  produce a sequence of new ones, like~\literal{\#\If add 0 50 K} for
+  example.  At this point, the OLD-tree in the forest rooted
+  at~\literal{add M N K} becomes disconnected from each new goal of
+  the original query and is, therefore, no longer relevant to the
+  computation.
+\end{example}
+
+The two implementation points above are discussed further in
+Appendix~\ref{app:B} which details an implementation of fair
+OLDT-resolution using local scheduling.  
+
+
+
+\section{The limitations of fair OLDT-resolution}
+\label{section:4:termOLDT}
+
+We saw in the previous section that fair OLDT-resolution can perform
+significantly better that fair SLD-resolution when executing
+compositional programs owing to the elimination of redundant
+computation.  Despite this advantage in efficiency, fair
+OLDT-resolution does not exhibit the same termination behaviour as
+fair SLD-resolution.  The reason for this is simple: finding a
+terminating proof of a goal may depend critically on a literal
+introduced by another subgoal or on the instance of a subgoal in the
+current goal.  However, in OLDT-resolution the selection of literals
+is restricted by the arbitrary but fixed computation rule.  In
+particular, the fixed requirement means that the selection of
+subsequent literals is confined to those introduced at the previous
+resolution step; the siblings of a subgoal may only be selected for
+resolution once the subgoal itself is completely evaluated.  The
+following example illustrates this point.
+
+\begin{example}
+  \label{ex:4:qsort}
+  Consider the quicksort program shown below.
+\begin{prolog}
+partition A nil nil nil   :- .
+partition A (B:X) Y (B:Z) :- lt A B, partition A X Y Z.
+partition A (B:X) (B:Y) Z :- geq A B, partition A X Y Z.
+
+qsort nil nil :- .
+qsort (A:X) Y :- partition A X X_1 X_2, qsort X_1 Y_1, qsort X_2 Y_2,
+     append Y_1 (A:Y_2) Y.
+\end{prolog}
+  where the predicates~\literal{lt} and~\literal{geq} are the
+  operations~$<$ and~$\geq$ on Peano natural numbers, respectively.
+  The query
+\begin{query}
+\label{query:4:qsort1}
+# :- qsort (A:2:nil) (1:Y).
+\end{query}
+  terminates under fair SLD-resolution with the single answer
+\begin{prolog}
+A=1
+Y=2:nil ;
+no
+\end{prolog}
+  but fails to terminate under fair OLDT-resolution.  The reason for
+  this is apparent on examination of the first few OLDT-resolution
+  steps.  After one step, query~(\ref{query:4:qsort1}) produces the
+  new goal
+\begin{query}
+\label{query:4:qsort2}
+\begin{gathered}
+# :- partition A (2:nil) X_1 X_2, qsort X_1 Y_1, qsort X_2 Y_2, \\
+           append Y_1 (A:Y_2) (1:Y).
+\end{gathered}
+\end{query}
+  Each of the four subgoals in~(\ref{query:4:qsort2}) has an infinite
+  OLDT-tree and, therefore, the OLDT-resolution
+  of~(\ref{query:4:qsort1}) is consequently infinite.  However, fair
+  SLD-resolution of~\literal{partition A (2:nil) X_1 X_2}
+  in~(\ref{query:4:qsort2}) with the two unifiable clauses
+  for~\literal{partition} produces the goals
+\begin{query}
+\label{query:4:qsort3}
+\begin{gathered}
+# :- qsort X_1 Y_1, qsort (2:Z') Y_2, append Y_1 (A:Y_2) (1:Y), \\
+            lt A 2, partition A nil X_1 Z'.
+\end{gathered}
+\end{query}
+  and
+\begin{query}
+\label{query:4:qsort4}
+\begin{gathered}
+# :- qsort (2:Z') Y_1, qsort X_1 Y_2, append Y_1 (A:Y_2) (1:Y), \\
+            geq A 2, partition A nil Z' X_2.
+\end{gathered}
+\end{query}
+  Under fair SLD-resolution, the former goal terminates successfully
+  whilst the latter finitely fails.  Therefore, fairness coupled with
+  the interaction of subgoals, i.e., the instantiation of common
+  variables during resolution steps, is crucial for the termination of
+  queries~(\ref{query:4:qsort3}) and~(\ref{query:4:qsort4}).
+\end{example}
+
+The advantage fair SLD-resolution has over fair OLDT-resolution is
+that literals introduced by a resolution step join the goal directly
+and the substitution of the resolution is applied over every subgoal
+in the goal.  OLDT-resolution, on the other hand, attempts to
+completely evaluate each individual subgoal before an answer is
+applied over the original goal.  By doing so, literals that allow a
+computation to terminate can be overlooked.  In other words,
+OLDT-resolution is complete with respect to finite success but not to
+finite failure.  Moreover, characterising the precise class of
+programs for which OLDT-resolution does terminate has so far proven
+difficult and is a potential area of future investigation, as
+discussed in Section~\ref{section:7:further}.
+
+Nevertheless, fair OLDT-resolution terminates at least as often as
+`regular' OLDT-resolution and more often than Prolog, although in both
+cases fair OLDT-resolution may take more resolution steps than either
+other strategy.  Indeed, the number of OLD-resolution steps taken
+during the fair OLDT-resolution of a goal hinges upon the number of
+distinct literals in the forest of OLD-trees: each distinct literal
+forms an answer node in the forest and is computed using program
+clause resolution, whereas variant literals take their solutions from
+the table.  Therefore, the more distinct literals there are in a
+resolution, the larger the forest of OLD-trees and, hence, the greater
+the number of resolutions that must be performed.  The following
+example illustrates the difficulties fair OLDT-resolution can
+encounter when many distinct literals exist in a program.
+
+\begin{example}
+  \label{ex:4:explode}
+  Consider the program:
+\begin{prolog}
+mem A (A:X) :- .
+mem A (B:X) :- mem A X.
+
+explode X :- explode (a X), explode (b X).
+\end{prolog}
+  The constructors~\literal{a} and~\literal{b} are used to ensure that
+  the recursive calls to~\literal{explode} are distinct from one
+  another; if the calls were not distinct then tabling would avoid
+  their redundant computation.  Now, consider the following query:
+\begin{prolog}
+# :- mem a ``bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", explode a.
+\end{prolog}
+%" This comment for the emacs colouring mode
+  The efficiency behaviour of this query under fair OLDT-resolution is
+  exponential in the length of the list since each recursive call
+  to~\literal{explode} is distinct and, therefore, sprouts two new
+  distinct OLD-trees.
+\end{example}
+
+One solution to the problem of developing useless branches in
+Example~\ref{ex:4:explode} is to spot that calls to~\literal{explode}
+do not terminate and, therefore, postpone them in favour of the calls
+to~\literal{mem} which do terminate.  By doing so, the size of the
+search space in this case becomes linear in the length of the list by
+avoiding the useless branches in the search tree that would otherwise
+have to be examined.  In the following chapter, we pursue this point
+at more length and describe a computation rule that selects a literal
+in a goal depending upon whether its resolution terminates.
+
+
+
+\section{Summary}
+
+In the previous chapter, we saw that the fair SLD-resolution of a
+query will terminate should any other SLD-resolution of it terminate
+also.  However, the efficiency of fair SLD-resolution using the
+breadth-first computation rule is often prohibitive in practice, owing
+primarily to the redundant computation of many literals in a goal.
+Furthermore, SLD-resolution using any computation rule can fail to
+terminate for left-recursive programs.
+
+Tabled evaluation of logic programs, originally introduced
+by~\cite{TS86} and reconsidered by~\cite{War92}, ostensibly addresses
+these two limitations of fair SLD-resolution by eliminating redundant
+computation and avoiding the cycles that are intrinsic to
+left-recursive programs.  However, existing tabling systems, like
+XSB~\cite{SSW94}, invariably employ the left-to-right computation rule
+and, therefore, inherit the same poor termination properties of Prolog
+when executing compositional programs.
+
+In this chapter, we introduced the new concept of fair tabled
+evaluation to overcome the limitations of the left-to-right
+computation rule.  We began by adapting OLD-resolution~\cite{TS86} in
+a straightforward way to use any arbitrary but fixed computation rule
+which provided the flexibility required for our novel notion of
+fairness in tabled evaluation.  Next, we made straightforward
+alterations to the existing definition of
+OLDT-resolution~\cite{War92,TS86} and to its completeness proof.  We
+then defined fair OLDT-resolution and showed that it terminates for a
+query whenever any other OLDT-resolution terminates for it.  We also
+demonstrated that fair OLDT-resolution enhanced the execution
+efficiency and termination behaviour of a number of compositional
+programs.
+
+However, the price paid for the improved efficiency behaviour over
+fair SLD-resolution is that some compositional programs that terminate
+under fair SLD-resolution no longer do so under fair OLDT-resolution.
+Furthermore, although fair OLDT-resolution is guaranteed to terminate
+as often as Prolog and XSB, and more often in practice, identifying
+the precise class of programs for which it terminates is difficult to
+characterise: we have been unable to do so at at this time and further
+investigation into this point would be a valuable area of future work.
+

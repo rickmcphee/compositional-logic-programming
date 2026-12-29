@@ -1,0 +1,8 @@
+flatten T "ab" .
+
+flatten T "abcd" .
+
+flatten T "abcdef" .
+
+flatten T "abcdefgh" .
+

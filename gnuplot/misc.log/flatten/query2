@@ -1,0 +1,8 @@
+flatten (bin (tip a) (bin (tip b) (bin (tip c) (bin (tip d) (tip e))))) Y.
+
+flatten (bin (tip a) (bin (tip b) (bin (tip c) (bin (tip d) (bin (tip e) (bin (tip f) (bin (tip g) (bin (tip h) (bin (tip i) (tip j)))))))))) Y.
+
+flatten (bin (tip a) (bin (tip b) (bin (tip c) (bin (tip d) (bin (tip e) (bin (tip f) (bin (tip g) (bin (tip h) (bin (tip i) (bin (tip j) (bin (tip k) (bin (tip l) (bin (tip m) (bin (tip n) (tip o))))))))))))))) Y.
+
+flatten (bin (tip a) (bin (tip b) (bin (tip c) (bin (tip d) (bin (tip e) (bin (tip f) (bin (tip g) (bin (tip h) (bin (tip i) (bin (tip j) (bin (tip k) (bin (tip l) (bin (tip m) (bin (tip n) (bin (tip o) (bin (tip p) (bin (tip q) (bin (tip r) (bin (tip s) (tip t)))))))))))))))))))) Y.
+

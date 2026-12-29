@@ -1,0 +1,693 @@
+
+\chapter{Conclusions and Future Work}
+\label{chapter:7}
+
+\section{Conclusions}
+
+Relational program derivation has gathered momentum over the last
+decade with the development of many relational calculi.  However,
+executing relational expressions in existing programming languages
+requires a high degree of care to ensure that they avoid entering an
+infinite loop.  Consequently, prototyping specifications becomes a
+difficult undertaking, hindering an understanding of why some
+relational transformations lead to an efficient program and others do
+not.
+
+This thesis has contributed a compositional style of logic
+programming, largely unavailable to programmers until now, in which
+relational specifications can be phrased naturally.  Elements of
+functional programming style have been translated into the logic
+paradigm, consequently enriched with the extra expressiveness fostered
+by nondeterminism, logic variables, and program converses.  In itself,
+compositionality facilitates greater code reuse and encourages more
+abstraction than currently practised in the logic community.
+Moreover, compositional programs are amenable to the formulation of
+results regarding their equivalence, allowing transformations to be
+safely applied to them.  However, the compositional style of
+programming advocated in this thesis proves difficult to execute in
+existing logic languages.
+
+The pivotal contributions of this thesis are the development of the
+language features necessary to support compositional logic
+programming: a higher-order framework that facilitates the description
+of relational specifications; and a fair resolution strategy that
+guarantees the termination of programs whenever possible.  Moreover,
+this thesis provides several operational semantics, presented as
+interpreters, that permit the efficient, direct execution of
+relational specifications for the first time.  
+
+From the outset, this thesis identifies a fundamental distinction
+between `programming' languages and `specification' languages: the
+former providing efficient execution of carefully phrased algorithms,
+and the latter the execution of high-level specifications devoid of
+algorithmic instruction.  It is precisely this latter category that
+enhances the intrinsic declarative nature of the logic paradigm and
+captures the essence of prototyping relational specifications without
+the consideration of evaluation order imposed by a language, often
+essential in languages like Prolog, Mercury, and~\lprolog.  This
+thesis identifies a collection of desiderata for a compositional logic
+language, against which the suitability of existing languages for
+supporting compositionality can be gauged.  Without such a study,
+making comparisons between incarnations of compositional languages is
+difficult.
+
+For example, existing logic languages have, to some degree or another,
+addressed matters of syntax for the support of higher-order
+programming constructs, a necessity for compositionality.  However, a
+compositional logic language requires greater powers of expression
+than a higher-order syntax alone.  The majority of methods adopted in
+existing languages to support compositionality manifest themselves as
+little more than convenient syntactic notations.  Indeed, the
+endeavour of becoming truly declarative requires a compositional
+language to cast off the shackles of a predetermined evaluation order:
+an observation corroborated by the fact that existing logic languages
+seldom permit the direct execution of compositional programs.  The
+vital criterion for compositionality, lacking in all existing logic
+languages, is the notion of~\emph{fair} evaluation which is identified
+in this thesis as the critical requirement for supporting declarative,
+compositional programming.
+
+The perpetrator of the poor behaviour of existing logic languages is
+the inflexible left-to-right computation rule pervasive in almost all
+logic languages including the functional logic ones.  As is well-known
+amongst logic programmers~\cite{OKe90,CM87}, the left-to-right
+computation rule often necessitates multiple versions of the same
+predicate, depending on which of its arguments will be instantiated.
+However, rewriting a program according to the context in which it is
+used defies the very notion of compositionality.
+
+It is for the above reason that existing languages are unsuitable for
+the compositional style of programming advocated in this thesis.
+Nevertheless, fairness alone is unable to institute compositionality
+in a programming language: without appropriate consideration, fair
+evaluation can be so inefficient that even logically elementary
+computations fail to terminate within acceptable time.  The fair
+strategies presented in this thesis address this problem and restore
+acceptable efficiency behaviour to compositional programs.  
+
+We summarise the characteristics of the languages considered in this
+thesis in the following table.
+%
+\def\surd{\checkmark}
+\begin{quote}
+  \begin{tabular}{lccc}
+    \emph{Language} & \emph{Syntax} & \emph{Fairness} & \emph{Efficiency} \\
+    Prolog          & $\times$      & $\times$        & $\surd$           \\
+    \lprolog        & $\surd$       & $\times$        & $\surd$           \\
+    Fair SLD        & $\surd$       & $\surd$         & $\times$          \\
+    Fair OLDT       & $\surd$       & $\surd\times$   & $\surd\times$     \\
+    Prioritised SLD & $\surd$       & $\surd$         & $\surd$
+  \end{tabular}
+\end{quote}
+%
+In the table above, the columns are interpreted as follows:
+\emph{Syntax} records whether the language allows higher-order
+programming constructs to be introduced without the need for
+extra-logical predicates; \emph{Fairness} records whether a program
+executed in the language is guaranteed to terminate within the
+confines of SLD-resolution; and~\emph{Efficiency} records whether the
+execution efficiency of a program is simple to predict.  The
+symbols~`$\surd$' and~`$\times$' in a column indicate that the
+language feature is present or absent, respectively.  Both symbols
+appear in the~\emph{Fairness} column for fair OLDT-resolution since
+its notion of fairness does not encompass that of fair SLD-resolution
+but, nevertheless, its termination behaviour is independent of the way
+in which a program is composed.  The appearance of both symbols in
+the~\emph{Efficiency} column for fair OLDT-resolution results from the
+fact that it can be difficult to determine whether a given query will
+terminate when executed using fair OLDT-resolution (though we remark
+in the subsequent section about how this may be rectified).
+
+
+
+\subsubsection*{Existing languages}
+
+The study of compositionality in this thesis began with the
+examination of existing languages according to a set of desiderata,
+deemed essential for compositional programming.  The first desirable
+feature of a compositional language is that it should naturally
+embrace the expression of high-level specifications.  This criterion
+also judges how declarative a language is, i.e., the degree of
+attention that a programmer must pay to the execution order of the
+language.  Ideally, in a compositional language a programmer should be
+oblivious to any optimisations made during the execution of a program,
+but still retain confidence in the operational characteristics of the
+language.  In particular, assurances must be made to the programmer
+about the termination properties of a program and the likelihood of
+its efficient execution.  These desiderata for compositionality
+facilitated the following assessment of existing languages.
+
+First-order logic programming, using Prolog, requires the use of
+extra-logical predicates, e.g., the~\literal{call} and~\literal{apply}
+predicates, to facilitate higher-order programming.  In turn, the
+aesthetic benefits of specifications were lost during their conversion
+to programs.  The use of~\literal{apply} in favour of~\literal{call}
+was suggested by~\cite{Naish96} since it provides a more faithful
+analogy to higher-order features found in functional languages.
+
+When programming with combinators in an untyped logic language, it can
+often be difficult to spot errors caused by composing combinators of
+incompatible type, which commonly results in the failure of queries.
+On the other hand, strongly typed languages can detect all type errors
+in a program before it is executed.  Therefore, augmenting a
+compositional language with a strong type system, either as an
+integral component or as an optional tool, is desirable from the point
+of view of developing error-free programs.  However,
+the~\literal{apply} predicate cannot be given a strong type in, say,
+the type system of~\lprolog; ideally, the type of~\literal{apply}
+should be~\literal{(A->B)->A->B}, permitting values of any kind to be
+returned.  However, \lprolog{} assigns the primitive `return' type~$o$
+to each predicate, as discussed in Section~\ref{section:2:lprolog}.
+Therefore, the only plausible type for~\literal{apply} in~\lprolog{}
+is~\literal{(A->B->o)->A->B->o}.  Then, for a predicate such
+as~\literal{add} of type~\literal{nat->nat->nat->o}, literals
+like~\literal{apply add 1 P} are ill-typed.
+
+The cumbersome method of writing higher-order programs in Prolog can
+be attributed to the lack of appropriate theoretical foundations with
+respect to this style of programming.  Alternatively, the higher-order
+logic language \lprolog~\cite{NM88} was designed with exactly such
+principles in mind.  Consequently, \lprolog{} allows specifications to
+be represented naturally as programs.  However, the trade-off for
+naturality of programming is the adoption of higher-order unification
+which is an undecidable procedure.  However, in
+Section~\ref{section:3:ho}, this thesis identified that the adoption
+of a curried representation of terms facilitated precisely the same
+higher-order constructions provided by the~\literal{call} primitive,
+but without requiring its use or that of higher-order unification.  In
+addition, curried terms provide a much less obtrusive syntax than that
+of Prolog with no adverse impact on the underlying resolution strategy
+whatsoever.
+
+In Chapter~\ref{chapter:2}, a partial solution was offered
+in~\lprolog{} to rectify the shortcomings of the left-to-right
+computation rule confined to the domain of executing Ruby
+programs~\cite{JS90}.  The trick was to encode two alternative
+definitions of sequential composition: the definitions being logically
+equivalent but with the order of the two conjuncts in their bodies
+reversed.  Then a heuristic method selected the most appropriate
+definition of composition, based on the context in which it was used.
+Essentially, this procedure simulated the notion of fairness in an
+elementary way.  Such heuristics, however, failed to generalise to
+arbitrary compositional programs.  Moreover, the solution presented
+required extra-logical annotations to the program which affected its
+declarative nature.  Furthermore, the extra-logical predicates used
+are unavailable in other logic languages.
+
+
+
+\subsubsection*{Flexible computation rules}
+
+The comparison described in the previous section concluded that,
+although logic programming provides a promising starting point for
+executing compositional programs, the inflexible left-to-right
+computation rule requires attention.  The logic programming community
+has acknowledged the limitations of a predetermined computation rule
+and suggested coroutining~\cite{Kap93,Naish92,Nai85}, discussed in
+Section~\ref{section:3:SLDF}, that permits the dynamic selection of
+literals in a goal according to some criteria.  The criterion adopted
+by~\cite{Kap93} is that literals can be selected if they have a finite
+SLDF-tree.  The notion of a finite SLDF-tree, however, is weaker than
+that of a finite SLD-tree, and termination of an SLDF-resolution
+provides little guarantee about its completeness.  In particular, it
+is possible for the SLDF-resolution of a goal to flounder when some
+SLD-resolution would find solutions for it.
+
+Although coroutining often executes efficiently, it suffers from
+several important weaknesses within the domain of compositionality.
+Firstly, the syntactic construct of when-declarations
+(Definition~\ref{def:3:when}), that provide the conditions under
+which literals in a goal may be selected, are somewhat limited.
+Indeed, all too often the SLDF-resolution of a literal will terminate
+only if at least one of its arguments is finite.  However,
+when-declarations are inherently unable to represent such
+generalisations over the shape of terms.
+
+Moreover, the algorithm used to generate when-declarations
+automatically for a program (Figure~\ref{fig:3:algorithm}) is
+heuristic in nature.  In particular, depth-bounds are used to restrict
+the size of terms in a when-declaration and also to determine whether
+such terms have a finite SLDF-tree.  As a consequence, the computed
+set of when-declarations often poorly approximates the actual literals
+in a program that have finite SLDF-trees.  Furthermore, the computed
+set is often unsafe in the sense that an SLDF-resolution using an
+unsafe call set may terminate for some goal but may flounder or loop
+for an instantiation of it.  The above factors culminate in a
+computation strategy for which predicting whether a query will execute
+efficiently or not is difficult, in turn contravening a vital
+criterion for compositionality.
+
+
+
+\subsubsection*{Fair SLD-resolution}
+
+Heuristic attempts to rectify the problem of non-termination caused by
+the left-to-right computation rule are unsatisfactory for at least two
+reasons.  First and foremost, heuristics are unable to guarantee
+termination for arbitrary programs.  Secondly, heuristic methods of
+altering the flow of control in a program, like that for~\lprolog{}
+presented in Section~\ref{section:2:lprolog}, tend not to generalise
+to other programs.  Worse, the programmer is responsible in such cases
+for effecting changes to heuristic implementations which eradicates
+the principal benefit of declarative programming.
+
+For these reasons, this thesis rediscovered fair SLD-resolution from
+the logic community as a method of ensuring termination of logic
+programs whenever any other SLD-resolution would terminate.  The
+notion of fairness was originally introduced by~\cite{LM84} to provide
+a theoretical basis for SLDNF-resolution~\cite{Llo87}.  There,
+\cite{LM84} showed that fair SLD-resolution was complete with respect
+to finite failure.  In this thesis, that result was extended in
+Lemma~\ref{lemma:3:fairSLD} to prove that fair SLD-resolution is also
+complete with respect to finite success.  The implication of this
+result is that fair SLD-resolution guarantees the termination of a
+query, i.e., the construction of a finite SLD-tree, whenever possible.
+
+At this point, it is important to reiterate the difference between a
+`computation rule' and a `search strategy' in the resolution process.
+The computation rule selects literals in a goal for resolution and the
+search strategy selects clauses from the program to resolve against
+the selected literal.  In standard logic programming parlance,
+`breadth-first' and `depth-first' search refer to the search strategy:
+the method of traversing the SLD-tree which is altered by varying the
+order in which clauses are chosen from the program.  Crucially, whilst
+breadth-first search guarantees the enumeration of all possible
+solutions in an SLD-tree and depth-first search does not, it is the
+computation rule that determines the overall shape of the tree.  In
+other words, only a change in computation rule can convert an infinite
+SLD-tree to a finite one.  Indeed, the choice of search strategy is
+orthogonal to the choice of computation rule in resolution.
+
+Nevertheless, some compositional programs are inherently infinite,
+e.g., those that exhibit unbounded nondeterminism, and the use of a
+fair computation rule is unable to translate these evaluations into
+terminating ones.  Therefore, a complete search strategy, like
+breadth-first search, is essential in such cases to enumerate the
+variety of solutions.  Despite this observation, depth-first search
+was chosen for the interpreters presented in the appendices since it
+exhibits better space efficiency that breadth-first search.  Despite
+this decision, in Section~\ref{section:3:strategies} an alternative
+complete search strategy is discussed, called depth-first iterative
+deepening, that overcomes the space problems of breadth-first search.
+
+The most elementary way to achieve fairness in resolution is through
+the use of a queue-based computation rule, rather than the
+left-to-right one.  (A queue-based computation rule is sometimes
+called a breadth-first computation rule, though this overloading of
+notation should not be confused with a breadth-first selection
+strategy.)  However, fair SLD-resolution using this computation rule
+often exhibits poor efficiency behaviour, rendering computations
+intractable in practical terms.
+
+Previously, though entirely independently, \cite{Jan91} proved a
+similar result regarding the termination properties of fair
+SLD-resolution and also investigated the implementation of fair
+SLD-resolution, albeit with a different emphasis than in this thesis.
+There, two versions of fair SLD-resolution are suggested in an effort
+to overcome the deficiencies of the breadth-first computation rule:
+the more efficient of the two being indexed fair SLD-resolution
+(Section~\ref{section:3:fairSLD}).  However, without a declarative
+style in mind, the solution is tailored to individual programs; each
+literal in a program requires explicit annotation with an integer
+index, whose actual value is the responsibility of the programmer.
+Moreover, empirical study of each program and its query is often
+essential to determine appropriate indices.  Even then, the heuristic
+nature of selecting indices provides no guarantee of efficient
+execution.  The main contribution of Janot's work is the evidence that
+new forms of fair SLD-resolution can be implemented efficiently in a
+particular Prolog abstract machine~\cite{BCRU86} with only a small
+constant factor overhead.
+
+
+
+\subsubsection*{Tabled evaluation of logic programs: fair OLDT-resolution}
+
+Over the last decade, proponents of tabled evaluation of logic
+programs have demonstrated that such systems, e.g., XSB~\cite{SSW94},
+provide better termination behaviour than
+SLD-resolution~\cite{CSW95,War92,TS86}.  Indeed, a tabling system is
+guaranteed to terminate if an SLD-resolution, using the same
+computation rule, would make only finitely many different calls and
+generate only finitely many different answers.  For example, tabling
+techniques overcome the classic non-termination of left-recursive
+predicates in logic programs.  Despite this improved termination
+behaviour, tabling has been considered in the literature only for the
+left-to-right computation rule.  Consequently, such tabling systems
+inherit all the problems prevalent in the earlier discussion.
+
+Tabling is reformulated in this thesis for any `arbitrary' but `fixed'
+computation rule (Definition~\ref{def:4:OLD}), allowing a tabled
+evaluation to be envisaged as the resolution of individual subgoals in
+a goal.  An additional contribution made in this thesis is the
+generalisation of the new formulation of tabling to include a notion
+of fairness.  The resulting tabling strategy, called fair
+OLDT-resolution (Definition~\ref{def:4:fairOLDT}), is more flexible
+than any existing tabling implementation.  Indeed, fair
+OLDT-resolution will terminate for every program that either Prolog
+or~XSB terminates for.  Furthermore, fair OLDT-resolution terminates
+in practice more often than fair SLD-resolution by eliminating
+redundant subcomputations and, hence, restores efficient evaluation of
+compositional programs.  Evidence of this performance enhancement was
+shown in Chapter~\ref{chapter:6} where the fair OLDT-resolution
+interpreter performed fewer resolutions, and terminated more
+frequently, than any other strategy.
+
+The drawback of using an arbitrary but fixed computation rule is that
+the termination property of fair SLD-resolution is lost since the
+Switching Lemma---\cite{Llo87} and Lemma~\ref{lemma:3:switching}---can
+no longer be applied arbitrarily.  Nevertheless, the practical
+performance of fair OLDT-resolution, as outlined in
+Chapter~\ref{chapter:6}, demonstrates that fair tabling provides a
+realistic operational basis for a compositional logic language.
+
+
+
+\subsubsection*{Prioritised fair SLD-resolution}
+
+Although fair OLDT-resolution executes efficiently and terminates in
+practice for a number of compositional programs, its use of an
+arbitrary but fixed computation rule results in the loss of the
+desirable termination properties of fair SLD-resolution.  These
+properties are reinstated by another contribution of this thesis: the
+marriage of coroutining and fair SLD-resolution to form prioritised
+fair SLD-resolution (Definition~\ref{def:5:fairSLD}).  Prioritised
+resolution shares a similar philosophy to coroutining in that literals
+in a goal are selected for resolution based on some property they
+satisfy.  In the case of SLDF-resolution the property is that a
+literal has a finite SLDF-tree; the problems associated with this
+strategy were discussed earlier.
+
+Alternatively, prioritised resolution selects literals in a goal if
+their SLD-resolution is known to terminate with respect to a
+particular arbitrary but fixed computation rule.  The crucial
+component of prioritised resolution is the novel static analysis of a
+program to determine its set of terminating literals.  The static
+analysis---presented in Chapter~\ref{chapter:5} with the algorithm
+depicted in Figure~\ref{fig:5:algorithm}---makes critical use of
+termination analysis for logic programs.  Termination analysis has
+been developed over the past decade but has been formulated only for
+the left-to-right computation rule.
+
+The novel contribution of Chapter~\ref{chapter:5} is the adaptation of
+the termination analysis by~\cite{LS97} to employ the computation rule
+of prioritised resolution.  Subsequently, the new termination test is
+used to generate the call set for prioritised resolution.  Prioritised
+resolution improves on fair SLD-resolution by `eagerly' evaluating
+literals whose resolution is known to terminate at the expense of any
+others.  In the cases where a goal is floundered, a fair resolution
+step is performed using the breadth-first computation rule
+(Definition~\ref{def:3:fairSLD}) which ensures that prioritised
+resolution is fair.  Since termination analysis is undecidable,
+termination analysis may be unable to prove termination of an
+arbitrary literal, the same being true for the less sophisticated
+notion of termination adopted by coroutining.  In the latter case,
+coroutining terminates unsuccessfully in such instances, whereas
+prioritised resolution may be able to transform a floundered goal
+using a fair resolution step into one that can be evaluated
+efficiently again.  Prioritised resolution overcomes all the problems
+associated with coroutining that were discussed earlier.
+
+
+
+\section{Future work}
+\label{section:7:further}
+
+
+\subsubsection*{Higher-order unification in compositional logic
+  languages}
+
+In this thesis, we have proposed a style of compositional logic
+programming that allows the use of higher-order programming constructs
+but adopts first-order unification in the underlying operational
+model.  The compositional programs presented throughout the thesis
+have all been executed within the confines of first-order unification:
+the use of higher-order unification was unnecessary.  Although we have
+yet to discover a convincing example compositional program that makes
+essential use of higher-order unification, it may be the case that
+such a class of compositional programs exists.  Therefore, an
+exploration of possible alternative notions of compositional logic
+programming may be desirable which could possibly uncover novel
+applications of the compositional programming paradigm.  One clear
+starting point is to integrate a fair computation rule into a
+higher-order language, like~\lprolog.
+
+
+\subsubsection*{Fair OLDT-resolution}
+
+In Chapter~\ref{chapter:6}, we noted that the fair OLDT-resolution of
+a query is guaranteed to terminate if a corresponding SLD-resolution
+of the query makes only finitely many different calls and generates
+only finitely many different answers.  Consequently, fair
+OLDT-resolution can permit this class of left-recursive programs to
+terminate whilst SLD-resolution cannot.  Despite the advantage that
+fair OLDT-resolution has over fair SLD-resolution, fair
+OLDT-resolution is unable to terminate for other kinds of query for
+which fair SLD-resolution does.
+
+In particular, the fair OLDT-resolution of a query is guaranteed to
+terminate only whenever the OLDT-resolution of it using any arbitrary
+but fixed computation rule (of which the left-to-right one is an
+example) would also terminate.  Therefore, one deficiency with fair
+OLDT-resolution is determining how the class of programs for which it
+terminates relates to the class for which fair SLD-resolution
+terminates; the two classes clearly intersect, although the class for
+fair OLDT-resolution is not a strict subset of the class for fair
+SLD-resolution since fair OLDT-resolution is able to terminate for
+left-recursive programs that are infinite under fair SLD-resolution.
+As yet, we have been unable to define the boundaries between the two
+classes of programs and further exploration of this issue would be
+valuable.
+
+
+\subsubsection*{Prioritised fair SLD-resolution}
+
+The implementation of prioritised resolution could be further
+developed beyond that of the prototype presented in
+Appendix~\ref{app:C}; for reasons associated with any prototype
+implementation, omissions and simplifications exist in it.  One way to
+improve the execution efficiency of prioritised resolution would be to
+use the information gleaned during termination analysis to
+predetermine the order in which literals are selected in a goal.  By
+doing so, the current run-time overhead observed in the interpreter of
+Appendix~\ref{app:C} caused by searching each goal for a terminating
+literal can be avoided.  Thus, the overheads introduced by the dynamic
+computation rule may be eliminated.
+
+The performance of prioritised resolution could potentially be
+improved further by adopting a new constraint analysis in the
+termination test of Chapter~\ref{chapter:5}.  New constraint analyses
+use linear inequality constraints and can often generate more
+comprehensive constraints than the constraint analysis of
+Section~\ref{section:5:ca}, which uses monotonicity constraints.  Such
+additional constraints can help prove termination for literals that
+our analysis currently cannot.  Fortunately, the termination analysis
+of Chapter~\ref{chapter:5} is able to represent such constraints as
+arcs in a mapping and the integration of new constraint analyses is a
+natural area of further research.
+
+Another possible way to increase the efficiency of prioritised
+resolution is to employ alternative termination analyses in our
+algorithm of Section~\ref{section:5:algorithm} which automatically
+generates the call set for a program.  The description of the
+algorithm is essentially independent of the actual method of testing
+termination of literals and, recently, new termination analyses have
+been implemented that appear to be faster than the one of
+Chapter~\ref{chapter:5}.  However, such tests are currently formulated
+only for the left-to-right computation rule and it is unclear whether
+they can be adapted to use the computation rule of prioritised
+resolution.  An investigation into this aspect would be desirable.
+
+Termination analysis has recently been implemented in the Mercury
+programming language to verify the termination of both user programs
+and compiler generated optimisations~\cite{SSS97}.  However, in this
+thesis, termination analysis is used for the first time to improve the
+efficiency of programs by selecting literals whose evaluation
+terminates over those that do not.  Therefore, as in the case for
+prioritised resolution, languages like Mercury may be able employ the
+new algorithm of Section~\ref{section:5:algorithm} to find
+automatically a terminating order of literals in clauses and,
+consequently, improve the execution efficiency of programs.  Examining
+the feasibility of such an integration would be a suitable area of
+further work.
+
+\subsubsection*{Choice of norm in termination analysis}
+
+The description of termination analysis in Chapter~\ref{chapter:5}
+used the term-size norm to determine whether terms were instantiated
+enough.  However, the use of the term-size norm can restrict the
+number of programs for which termination can be shown.  For example,
+consider the following query:
+\begin{prolog}
+# :- append (1:A:3:nil) X (B:2:3:4:nil) .
+\end{prolog}
+Neither of the three arguments to~\literal{append} are instantiated
+enough with respect to the term-size norm and, therefore, termination
+analysis would be unable to indicate that such queries terminate.
+
+However, it is possible to prove that such queries do, in fact,
+terminate with respect to the list-size norm since it ensures all
+finite lists are instantiated enough irrespective of the nature of
+their elements.  The problem with the term-size norm here is that it
+is too specific for~\literal{append} in the sense that it considers
+the instantiation state of each element in a list, which is irrelevant
+for the proof of termination of~\literal{append}.
+
+Thus, one possible area of future work is to determine the `most
+general' norm to use during the termination analysis of a predicate.
+Most general norms are characterised by the fact that if a predicate
+can be proven to terminate using a most general norm then it can be
+proven to terminate using all `related' norms.  One possible starting
+point is to try to infer automatically the most general norm of a data
+type from its actual declaration.  An initial attempt to define the
+most general norm of a data type is given below.
+
+\begin{definition}[Most general norms]
+  Let~$X$ be the declaration of a regular data type with components of
+  the form~$f~\beta_1~\dots~\beta_n$, where~$f$ is a constructor,
+  and~$\beta_1,\dots,\beta_n$ are types, for~$n\geq0$.  Then, the most
+  general norm for the type~$X$, written~$\norm{X}{\_}$, contains an
+  equation
+  \begin{equation*}
+    \norm{X}{f~T_1~\dots~T_n} = n + \sum^n_{i=1}\norm{\beta_i}{T_i}
+  \end{equation*}
+  for each component of~$X$, where~$T_1,\dots,T_n$ are terms.
+  Moreover, the norm~$\norm{X}{\_}$ contains the equation
+  \begin{equation*}
+    \norm{X}{Y} = Y
+  \end{equation*}
+  where~$Y$ is an arbitrary variable.
+\end{definition}
+
+As an example, it is easy to see that the above rules define the most
+general norm for the list data type to be that of the list-size norm.
+
+The concept of most general norms in termination analysis centres
+around using the inferred type of a predicate to guide the selection
+of the norm to use during its proof of termination.  So, for example,
+if the type of~\literal{append} was inferred as~$list~\alpha->
+list~\alpha->list~\alpha->o$, then the termination analysis
+of~\literal{append} would use the most general norm associated with
+the~\literal{list} data type during its termination proof.  The
+details of these ideas remain to be worked out and, as yet, it is
+unclear whether unique most general norms always exist for regular
+data types.
+
+
+
+\subsubsection*{Integrating tabled and prioritised resolution}
+
+As we explained in Chapter~4, OLDT-resolution can be viewed as a
+natural precursor to prioritised resolution: OLDT-resolution evaluates
+each subgoal simultaneously until the first completely evaluated,
+i.e., finite, one is discovered.  Only then are its answer
+substitutions returned to the remaining subgoals.  In other words,
+OLDT-resolution naively searches for terminating subgoals at run-time
+by evaluating all literals, even the infinite ones.  On the other
+hand, prioritised resolution uses information gleaned from a
+compile-time termination analysis of the program to select at run-time
+a single subgoal whose resolution is known to terminate, rather than
+by exhaustive search as in the case of fair OLDT-resolution.
+
+However, OLDT-resolution has the advantage of tabling the answers of
+each terminating literal and, consequently, eliminating their
+redundant evaluation.  Prioritised resolution is, nevertheless,
+amenable to the integration of this form of tabling since each
+terminating literal can be tabled in the same way as in
+OLDT-resolution.  The subtle reason for this is that no fair
+resolution steps need to be made during the prioritised resolution of
+a terminating literal---a point discussed in
+Section~\ref{section:5:fairSLD}---which means that the computation
+rule is~\emph{fixed}.  As explained in Chapter~\ref{chapter:4}, this
+is the crucial requirement for a computation rule to allow tabled
+evaluation.
+
+One remaining question is whether the additional termination property
+of OLDT-resolution, i.e., it terminates for all left-recursive
+programs that make only finitely many different calls and produce only
+finitely many different answers, can be integrated into prioritised
+resolution.  The difficultly here is that termination analysis is
+currently designed only for SLD-resolution and it is unclear whether
+termination analysis can be modified to determine termination of
+programs that use tabled evaluation.
+
+
+\subsubsection*{Applications}
+
+The design of a compositional logic programming language in this
+thesis was motivated by a desire to execute high-level relational
+specifications, like those presented by~\cite{BdM96}.  Their
+relational calculus contains powerful primitive constructs like
+relational division which permits the expression of specifications
+that contain universal quantification, and~`$\Lambda R$' which
+converts a relation~$R$ to its isomorphic representation as a
+set-valued function.  Recently, \cite{SS00} have presented an
+implementation of a subset of this calculus in Prolog; it uses
+the~\literal{call} and~\literal{bagof} extra-logical predicates and is
+carefully crafted to avoid non-termination.  An intriguing area of
+further work would be to translate their implementation into the
+compositional language presented in this thesis and augment it, if
+possible, with the remaining operators of the calculus.
+
+The definitions of these operators make essential use of relational
+negation.  Capturing relational negation in a logic language requires
+the use of negation-as-failure~\cite{Llo87} which is commonly
+implemented by the extra-logical predicate~`\kw{not}'.  As stated at
+the outset, we have not considered this component of logic programming
+in this thesis since extending a logic language with
+negation-as-failure is straightforward; for example, the standard way
+to achieve this is to employ a~\emph{safe} computation
+rule~\cite{Llo87} to ensure that a negative literal is selected for
+resolution only if it is ground.  (The interpreter presented in
+Appendix~\ref{app:A} has been trivially extended to implement
+negation-as-failure in this way.)
+
+Once negation-as-failure is integrated into our compositional
+language, relational negation can be implemented as follows:
+\begin{prolog}
+negate R A B :- \kw{not} (R A B).
+\end{prolog}
+The expressive power of the resulting compositional language can be
+exemplified by specifying the longest~\emph{up sequence} of a list.
+An up sequence of a list of natural numbers is a subsequence of the
+list that is sorted in ascending order.  Assuming the definitions of
+the standard relational operators of composition, union, intersection,
+converse, and relational fold, we begin by implementing the relational
+division operator~\literal{over} in the following way:
+\begin{prolog}
+over R S A B :- negate ((negate R) $comp (conv S)) A B.
+\end{prolog}
+%$
+The gist of the specification is to generate a subsequence of the
+list, ensure that it is ordered, and then select the minimum
+subsequence with respect to length.  The higher-order
+predicate~\literal{min} performs the latter task and is defined below.
+\begin{prolog}
+min R S A B :- (S $cap (R $over (conv S))) A B.
+\end{prolog}
+Using relational folds, we can implement two simple relations that
+respectively relate lists to their subsequences, and to their lengths:
+\begin{prolog}
+sub X Y    :- fold nil (cons $cup outr) X Y.
+length A Y :- fold 0 (succ $comp outr) A Y.
+\end{prolog}
+Next, we define the preorder~\literal{len}, that relates lists to
+those ones shorter than it:
+\begin{prolog}
+len X Y :- ((conv length) $comp (leq $comp length)) X Y.
+\end{prolog}
+The longest up sequence of a list can then be specified as
+\begin{prolog}
+lup X Y :- min (conv len) (ordered $comp sub) X Y.
+\end{prolog}
+%$
+where the relation~\literal{ordered} is the identity on ascendingly
+sorted lists.  Therefore, we can query
+\begin{prolog}
+# :- lup X (4:5:2:3:5:6:2:7:nil).
+\end{prolog}
+which succeeds with the single answer~\literal{X=(2:3:5:6:7:nil)}.
+Although specifications like~\literal{lup} contain such little
+algorithmic information that their execution is markedly inefficient,
+the ability to run such high-level specifications is extremely useful,
+especially for prototyping relational program transformations.
+

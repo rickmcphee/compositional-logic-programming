@@ -1,0 +1,423 @@
+\begin{thebibliography}{xx}
+
+\harvarditem[Aarts et al.]{Aarts, Backhouse, Hoogendijk, Voermans~\& Van~der
+  Woude}{1992}{ABHVvdW92}
+Aarts, C.~J., Backhouse, R.~C., Hoogendijk, P., Voermans, E.~\& Van~der Woude,
+  J. C. S.~P.  (1992), A relational theory of datatypes, Available via
+  anonymous ftp from {\tt ftp://ftp.win.tue.nl} in directory {\tt
+  pub/math.prog.construction}.
+
+\harvarditem[Apt~\& Etalle]{Apt~\& Etalle}{1993}{AE93}
+Apt, K.~R.~\& Etalle, S.  (1993), On the unification free \uppercase{P}rolog
+  programs, {\em in} `Proceedings of the Conference on Mathematical Foundations
+  of Computer Science', Vol. 711 of {\em Lecture Notes in Computer Science},
+  Springer-Verlag.
+
+\harvarditem[Apt~\& van Emden]{Apt~\& van Emden}{1982}{AvE82}
+Apt, K.~R.~\& van Emden, M.~H.  (1982), `Contributions to the theory of logic
+  programming', {\em Journal of the ACM} {\bf 29}(3),~841--862.
+
+\harvarditem[Backhouse~\& Hoogendijk]{Backhouse~\& Hoogendijk}{1993}{Bac93}
+Backhouse, R.~C.~\& Hoogendijk, P.~F.  (1993), Elements of a relational theory
+  of datatypes, {\em in} B.~{M\"oller}, H.~Partsch~\& S.~Schuman, eds, `Formal
+  Program Development', Vol. 755 of {\em Lecture Notes in Computer Science},
+  pp.~7--42.
+
+\harvarditem[Backus]{Backus}{1985}{Bac85}
+Backus, J.  (1985), From function level semantics to program transformations
+  and optimization, {\em in} H.~Ehrig, C.~Floyd, M.~Nivat~\& J.~Thatcher, eds,
+  `Mathematical foundations of software development, Vol. 1', Vol. 185 of {\em
+  Lecture Notes in Computer Science}, Springer-Verlag, pp.~60--91.
+
+\harvarditem[Bekkers et al.]{Bekkers, Canet, Ridoux~\& Ungaro}{1986}{BCRU86}
+Bekkers, Y., Canet, B., Ridoux, O.~\& Ungaro, O.  (1986), \uppercase{MALI}: A
+  memory with a real-time garbage collector for implementing logic programming
+  languages, {\em in} `Proceedings of the Third Symposium on Logic
+  Programming', IEEE, Salt-Lake City.
+
+\harvarditem[Bellia~\& Levi]{Bellia~\& Levi}{1986}{BL86}
+Bellia, M.~\& Levi, G.  (1986), `The relation between logic and functional
+  languages: a survey', {\em Journal of Logic Programming} {\bf
+  3}(3),~317--236.
+
+\harvarditem[Bellia et al.]{Bellia, Bugliesi~\& Occhiuto}{1990}{BBO90}
+Bellia, M., Bugliesi, M.~\& Occhiuto, M.~E.  (1990), Combinatory forms for
+  equational programming: Instances, unification and narrowing, {\em in}
+  A.~Arnold, ed., `15th Colloquium on Trees in Algebra and Programming', Vol.
+  431 of {\em Lecture Notes in Computer Science}, Springer-Verlag.
+
+\harvarditem[Berghammer~\& Von~Karger]{Berghammer~\& Von~Karger}{1995}{BvK95}
+Berghammer, R.~\& Von~Karger, B.  (1995), Formal derivation of \uppercase{CSP}
+  programs from temporal specifications, {\em in} `Mathematics of Program
+  Construction', Vol. 947 of {\em Lecture Notes in Computer Science},
+  Springer-Verlag, pp.~180--196.
+
+\harvarditem[Bird]{Bird}{1980}{Bird80}
+Bird, R.~S.  (1980), `Tabulation techniques of recursive programs', {\em
+  Computing Surveys} {\bf 12}(4),~3--17.
+
+\harvarditem[Bird]{Bird}{1987}{Bir87}
+Bird, R.~S.  (1987), An introduction to the theory of lists, {\em in} M.~Broy,
+  ed., `Logic of Programming and Calculi of Discrete Design', Vol.~36 of {\em
+  NATO ASI Series F}, Springer-Verlag, pp.~3--42.
+
+\harvarditem[Bird~\& de~Moor]{Bird~\& de~Moor}{1994}{BdM94}
+Bird, R.~S.~\& de~Moor, O.  (1994), Relational program derivation and
+  context-free language recognition, {\em in} A.~Roscoe, ed., `A Classical
+  Mind: Essays dedicated to C.A.R. Hoare', Prentice Hall International.
+
+\harvarditem[Bird~\& de~Moor]{Bird~\& de~Moor}{1996}{BdM96}
+Bird, R.~S.~\& de~Moor, O.  (1996), {\em Algebra of Programming}, Prentice-Hall
+  International.
+
+\harvarditem[Bol]{Bol}{1991}{Bol91}
+Bol, R.~N.  (1991), Loop Checking in Logic Programming, PhD thesis, CWI
+  Amsterdam.
+
+\harvarditem[Cattrall]{Cattrall}{1993}{Cat93}
+Cattrall, D.~M.  (1993), The Design and Implementation of a Relational
+  Programming Language, PhD thesis, University of York.
+
+\harvarditem[Chen et al.]{Chen, Swift~\& Warren}{1995}{CSW95}
+Chen, W., Swift, T.~\& Warren, D.~S.  (1995), `Efficient top-down computation
+  of queries under the well-founded semantics', {\em Journal of the ACM} {\bf
+  13}(1),~20--74.
+
+\harvarditem[Church]{Church}{1940}{Chu40}
+Church, A.  (1940), `A formulation of the simple theory of types', {\em Journal
+  of Symbolic Logic} {\bf 5},~56--68.
+
+\harvarditem[Clocksin~\& Mellish]{Clocksin~\& Mellish}{1987}{CM87}
+Clocksin, W.~\& Mellish, C.  (1987), {\em Programming in {P}rolog}, third edn,
+  Springer-Verlag.
+
+\harvarditem[Codish~\& Taboch]{Codish~\& Taboch}{1997}{CT97}
+Codish, M.~\& Taboch, C.  (1997), A semantic basis for termination analysis of
+  logic programs and its realization using symbolic norm constraints, {\em in}
+  J.~Hanus, M.~Heering~\& K.~Meinke, eds, `Proceedings of the Sixth
+  International Joint Conference on Algebraic and Logic Programming', Vol. 1290
+  of {\em Lecture Notes in Computer Science}, Springer-Verlag, Southampton,
+  pp.~31--45.
+
+\harvarditem[Collins~\& Hogg]{Collins~\& Hogg}{1997}{CH97}
+Collins, G.~\& Hogg, J.  (1997), The circuit that was too lazy to fail, {\em
+  in} `Proceedings of the Glasgow Functional Programming Workshop'.
+
+\harvarditem[Colmerauer et al.]{Colmerauer, Kanoui, Pasero~\&
+  Roussel}{1973}{COLMERAUER73}
+Colmerauer, A., Kanoui, H., Pasero, P.~\& Roussel, P.  (1973), Un systeme de
+  communication homme-machine en francais, Rapport, Groupe d'Intelligence
+  Artificielle, Universite d'Aix-Marseille II, Marseille, France.
+
+\harvarditem[Cousot~\& Cousot]{Cousot~\& Cousot}{1992}{CC92}
+Cousot, P.~\& Cousot, R.  (1992), `Abstract interpretation and application to
+  logic programs', {\em Journal of Logic Programming} {\bf 13},~103--179.
+
+\harvarditem[Darlington et al.]{Darlington, Field, Harrison, Kelly, Sharp,
+  Wu~\& While}{1993}{Dar93}
+Darlington, J., Field, A., Harrison, P., Kelly, P., Sharp, D., Wu, Q.~\& While,
+  R.  (1993), Parallel programming using skeleton functions, {\em in} `Parallel
+  Architectures and Languages Europe', Springer-Verlag.
+
+\harvarditem[Dershowitz]{Dershowitz}{1982}{Der82}
+Dershowitz, N.  (1982), `Orderings for term-rewriting systems', {\em
+  Theoretical Computer Science} {\bf 17}(3),~279--301.
+
+\harvarditem[Freire et al.]{Freire, Swift~\& Warren}{1996}{FSW96}
+Freire, J., Swift, T.~\& Warren, D.~S.  (1996), Beyond depth-first: Improving
+  tabled logic programs through alternative scheduling strategies, {\em in}
+  `Proceedings of the eighth International Symposium on PLILP',
+  Springer-Verlag, pp.~243--258.
+
+\harvarditem[Gegg-Harrison]{Gegg-Harrison}{1995}{GH95}
+Gegg-Harrison, T.~S.  (1995), Representing logic programming schemata in
+  $\lambda${P}rolog, {\em in} L.~Sterling, ed., `Proceedings of the Twelfth
+  International Conference on Logic Programming', MIT Press, pp.~467--481.
+
+\harvarditem[Hallgren~\& Carlsson]{Hallgren~\& Carlsson}{1995}{HC95}
+Hallgren, T.~\& Carlsson, M.  (1995), Programming with \uppercase{F}udgets,
+  {\em in} `International Spring School on Advanced Functional Programming
+  Techniques, B\aa stad, Sweden', Vol. 925 of {\em Lecture Notes in Computer
+  Science}, Springer-Verlag.
+
+\harvarditem[Hamfelt~\& Nilsson]{Hamfelt~\& Nilsson}{1996}{HFN96}
+Hamfelt, A.~\& Nilsson, J.~F.  (1996), Declarative logic programming with
+  primitive recursive relations on lists, {\em in} M.~Maher, ed., `Proceedings
+  of the Joint International Conference and Symposium on Logic Programming',
+  MIT Press, pp.~230--243.
+
+\harvarditem[Hanus]{Hanus}{1994}{Han94}
+Hanus, M.  (1994), `The integration of functions into logic programming: From
+  theory to practice', {\em Journal of Logic Programming} {\bf
+  19}(20),~583--628.
+
+\harvarditem[Hanus et al.]{Hanus, Kuchen~\& Moreno-Navarro}{1995}{Han97}
+Hanus, M., Kuchen, H.~\& Moreno-Navarro, J.~J.  (1995), Curry: a truly
+  functional logic language, {\em in} `Proceedings of the ILPS'95
+  post-conference workshop: visions for the future of logic programming',
+  Portland, pp.~95--107.
+
+\harvarditem[Hilton~\& Pedersen]{Hilton~\& Pedersen}{1991}{HP91}
+Hilton, P.~\& Pedersen, J.  (1991), `{C}atalan numbers, their generalisation,
+  and their uses', {\em Math. Intelligencer} {\bf 13}(2),~64--75.
+
+\harvarditem[Hogger]{Hogger}{1990}{Hog90}
+Hogger, C.~J.  (1990), {\em Essentials of Logic Programming}, Oxford University
+  Press.
+
+\harvarditem[Huet]{Huet}{1973}{Hue73}
+Huet, G.  (1973), `The undecidability of unification in third-order logic',
+  {\em Information and Control} {\bf 22},~257--267.
+
+\harvarditem[Huet]{Huet}{1975}{Hue75}
+Huet, G.  (1975), `A unification algorithm for typed $\lambda$-calculus', {\em
+  Theoretical Computer Science} {\bf 1}(1),~27--57.
+
+\harvarditem[Hughes]{Hughes}{1995}{Hug95}
+Hughes, J.  (1995), The design of a pretty-printing library, {\em in}
+  `International Spring School on Advanced Functional Programming Techniques,
+  B\aa stad, Sweden', Vol. 925 of {\em Lecture Notes in Computer Science},
+  Springer-Verlag.
+
+\harvarditem[Hutton]{Hutton}{1992{\em a}}{Hut92b}
+Hutton, G.  (1992{\em a}), Between Functions and Relations in Calculating
+  Programs, Research report fp-93-5, Department of Computer Science, Glasgow
+  University.
+
+\harvarditem[Hutton]{Hutton}{1992{\em b}}{Hut92a}
+Hutton, G.  (1992{\em b}), `Higher-order functions for parsing', {\em Journal
+  of Functional Programming} {\bf 2}(3),~323--343.
+
+\harvarditem[Hutton]{Hutton}{1993}{Hut93}
+Hutton, G.  (1993), {\em The Ruby Interpreter}, Chalmers University of
+  Technology, Sweden.
+
+\harvarditem[Janot]{Janot}{1991}{Jan91}
+Janot, S.  (1991), R{\`e}gles d'Evaluation Equitables en Programmation Logique,
+  PhD thesis, Laboratoire d'Informatique Fondamentale de Lille.
+
+\harvarditem[Jones~\& Sheeran]{Jones~\& Sheeran}{1990}{JS90}
+Jones, G.~\& Sheeran, M.  (1990), Circuit design in \uppercase{R}uby, {\em in}
+  J.~Staunstrup, ed., `Formal Methods for VLSI Design', Elsevier Science
+  Publications, pp.~13--70.
+
+\harvarditem[Jones~\& Sheeran]{Jones~\& Sheeran}{1993}{JS93}
+Jones, G.~\& Sheeran, M.  (1993), Designing arithmetic circuits by refinement
+  in \uppercase{R}uby, {\em in} R.~S. Bird, C.~C. Morgan~\& J.~C.~P. Woodcock,
+  eds, `Mathematics of Program Construction (2nd international conference,
+  Oxford, UK, June/July 1992)', Vol. 669 of {\em Lecture Notes in Computer
+  Science}, pp.~208--232.
+
+\harvarditem[Korf]{Korf}{1985}{Kor85}
+Korf, R.~E.  (1985), `Depth-first iterative deepening: An optimal admissible
+  tree search', {\em Artificial Intelligence} {\bf 27}(1),~97--109.
+
+\harvarditem[Lassez~\& Maher]{Lassez~\& Maher}{1984}{LM84}
+Lassez, J.~L.~\& Maher, M.~J.  (1984), `Closures and fairness in the semantics
+  of programming logic', {\em Theoretical Computer Science} {\bf
+  29}(1--2),~167--184.
+
+\harvarditem[Lindenstrauss~\& Sagiv]{Lindenstrauss~\& Sagiv}{1996}{LS96}
+Lindenstrauss, N.~\& Sagiv, Y.  (1996), Checking termination of queries to
+  logic programs, Available from {\tt http://www.cs.huji.ac.il/~naomil}.
+
+\harvarditem[Lindenstrauss~\& Sagiv]{Lindenstrauss~\& Sagiv}{1997}{LS97}
+Lindenstrauss, N.~\& Sagiv, Y.  (1997), Automatic termination analysis of logic
+  programs, {\em in} L.~Naish, ed., `Proceedings of the fourteenth
+  International Conference on Logic Programming', pp.~63--77.
+
+\harvarditem[Lipton~\& Broome]{Lipton~\& Broome}{1994}{LB94}
+Lipton, J.~\& Broome, P.  (1994), Combinatory logic programming, {\em in}
+  P.~van Hentenryck, ed., `Proceedings of the Eleventh International Logic
+  Programming Symposium', MIT Press.
+
+\harvarditem[Lloyd]{Lloyd}{1987}{Llo87}
+Lloyd, J.~W.  (1987), {\em Foundations of Logic Programming}, second edn,
+  Springer-Verlag.
+
+\harvarditem[Lloyd]{Lloyd}{1995}{Llo95}
+Lloyd, J.~W.  (1995), Declarative programming in \uppercase{E}scher, Technical
+  Report CSTR-95-013, Department of Computer Science, University of Bristol.
+
+\harvarditem[L{\"u}ttringhaus-Kappel]{L{\"u}ttringhaus-Kappel}{1992}{Kap92}
+L{\"u}ttringhaus-Kappel, S.  (1992), Laziness in Logic Programming, PhD thesis,
+  Universit{\"a}t Bonn.
+
+\harvarditem[L{\"u}ttringhaus-Kappel]{L{\"u}ttringhaus-Kappel}{1993}{Kap93}
+L{\"u}ttringhaus-Kappel, S.  (1993), Control generation for logic programs,
+  {\em in} D.~S. Warren, ed., `Proceedings of the Tenth International
+  Conference on Logic Programming', MIT Press, Budapest, pp.~478--495.
+
+\harvarditem[MacLennan]{MacLennan}{1983}{Macl83}
+MacLennan, B.  (1983), Relational programming, Technical Report Technical
+  Report NPS52-83-012, Naval Postgraduate School, Monterey, CA93943.
+
+\harvarditem[McPhee~\& de~Moor]{McPhee~\& de~Moor}{1996}{MdM96}
+McPhee, R.~\& de~Moor, O.  (1996), Compositional logic programming, {\em in}
+  M.~Chakravarty, Y.~Guo~\& T.~Ida, eds, `Proceedings of the JICSLP'96
+  post-conference workshop: Multi-paradigm logic programming', Report 96-28,
+  Technische Universit{\"a}t Berlin, pp.~115--127.
+
+\harvarditem[M{\"o}ller]{M{\"o}ller}{1993}{Mol93}
+M{\"o}ller, B.  (1993), Derivation of graph and pointer algorithms, {\em in}
+  B.~{M\"oller}, H.~Partsch~\& S.~Schuman, eds, `Formal Program Development',
+  Vol. 755 of {\em Lecture Notes in Computer Science}, Springer-Verlag,
+  pp.~123--160.
+
+\harvarditem[Moreno-Navarro~\& Roderiguez-Artalejo]{Moreno-Navarro~\&
+  Roderiguez-Artalejo}{1992}{MR92}
+Moreno-Navarro, J.~\& Roderiguez-Artalejo, M.  (1992), `Logic programming with
+  functions and predicates: The language \uppercase{B}abel', {\em Journal of
+  Logic Programming} {\bf 12}(3),~191--223.
+
+\harvarditem[Nadathur~\& Miller]{Nadathur~\& Miller}{1988}{NM88}
+Nadathur, G.~\& Miller, D.  (1988), An overview of $\lambda$\uppercase{P}rolog,
+  {\em in} R.~Kowalski~\& K.~A. Bowen, eds, `Fifth International Logic
+  Programming Conference', MIT Press, Seattle, U.S.A., pp.~810--827.
+
+\harvarditem[Nadathur~\& Miller]{Nadathur~\& Miller}{1998}{NM98}
+Nadathur, G.~\& Miller, D.  (1998), Higher-order logic programming, {\em in}
+  `Handbook of Logics for Artificial Intelligence and Logic Programming',
+  Vol.~5, Clarendon Press, Oxford, pp.~499--590.
+
+\harvarditem[Naish]{Naish}{1985}{Nai85}
+Naish, L.  (1985), `Automating control of logic programs', {\em Journal of
+  Logic Programming} {\bf 2}(3),~167--183.
+
+\harvarditem[Naish]{Naish}{1992}{Naish92}
+Naish, L.  (1992), Coroutining and the construction of termination logic
+  programs, Technical Report Technical Report 92/5, University of Melbourne,
+  Department of Computer Science.
+
+\harvarditem[Naish]{Naish}{1996}{Naish96}
+Naish, L.  (1996), Higher-order logic programming in~\uppercase{P}rolog, {\em
+  in} M.~Chakravarty, Y.~Guo~\& T.~Ida, eds, `Proceedings of the JICSLP'96
+  post-conference workshop: Multi-paradigm logic programming', Report 96-28,
+  Technische Universit{\"a}t Berlin.
+
+\harvarditem[Nilsson~\& Hamfelt]{Nilsson~\& Hamfelt}{1995}{FNH95}
+Nilsson, J.~F.~\& Hamfelt, A.  (1995), Constructing logic programs with
+  higher-order predicates, {\em in} M.~Alpuente~\& M.~I. Sessa, eds,
+  `Proceedings of GULP-PRODE 1995, the Joint Conference on Declarative
+  Programming', Universit\`a Degli Studi di Salerno, pp.~307--312.
+
+\harvarditem[O'Keefe]{O'Keefe}{1990}{OKe90}
+O'Keefe, R.~A.  (1990), {\em The Craft of {P}rolog}, MIT Press.
+
+\harvarditem[Paterson~\& Wegman]{Paterson~\& Wegman}{1978}{PW78}
+Paterson, M.~S.~\& Wegman, M.~M.  (1978), `Linear unification', {\em Journal of
+  Computer and System Sciences} {\bf 16}(2),~158--167.
+
+\harvarditem[Pl{\"u}mer]{Pl{\"u}mer}{1991}{P91}
+Pl{\"u}mer, L.  (1991), Automatic termination proofs for logic programs
+  operating on non-ground terms, {\em in} `Proceedings of the International
+  Conference on Logic Programming', MIT Press.
+
+\harvarditem[Prehofer]{Prehofer}{1994}{Pre94}
+Prehofer, C.  (1994), Higher-order narrowing, {\em in} `Proceedings of the
+  Ninth Annual IEEE Symposium on Logic in Computer Science', IEEE Computer
+  Society Press, pp.~507--516.
+
+\harvarditem[Qian]{Qian}{1994}{Qia94}
+Qian, Z.  (1994), Higher-order equational logic programming, {\em in}
+  `Proceedings of the 21st ACM Symposium on Principles of Programming
+  Languages', ACM Press, Portland, U.S.A., pp.~254--267.
+
+\harvarditem[Ramakrishnan et al.]{Ramakrishnan, Rao, Sagonas, Swift~\&
+  Warren}{1995}{RRSSW95}
+Ramakrishnan, I., Rao, P., Sagonas, K., Swift, T.~\& Warren, D.~S.  (1995),
+  Efficient tabling mechanisms for logic programs, {\em in} `Proceedings of the
+  International Conference on Logic Programming', pp.~697--711.
+
+\harvarditem[Reddy]{Reddy}{1987}{Red87}
+Reddy, U.  (1987), Functional logic languages part \uppercase{I}, {\em in}
+  `Proceedings of a Workshop on Graph Reduction', Lecture Notes in Computer
+  Science 279, Springer-Verlag, pp.~401--425.
+
+\harvarditem[Sagiv]{Sagiv}{1991}{S91}
+Sagiv, Y.  (1991), A termination test for logic programs, {\em in} `Proceedings
+  of the International Logic Programming Symposium', MIT Press, pp.~518--532.
+
+\harvarditem[Sagonas et al.]{Sagonas, Swift~\& Warren}{1994}{SSW94}
+Sagonas, K., Swift, T.~\& Warren, D.~S.  (1994), \uppercase{XSB} as an
+  efficient deductive database engine, {\em in} `Proceedings of the ACM SIGMOD
+  International Conference on the Management of Data', Minnesota, pp.~442--453.
+
+\harvarditem[Schmidt~\& Str{\"o}hlein]{Schmidt~\& Str{\"o}hlein}{1988}{SS88}
+Schmidt, G.~\& Str{\"o}hlein, T.  (1988), {\em Relationen und Grafen},
+  Springer-Verlag.
+
+\harvarditem[Seres~\& Mu]{Seres~\& Mu}{2000}{SS00}
+Seres, S.~\& Mu, S.-C.  (2000), Optimisation problems in logic programming: an
+  algebraic approach, {\em in} `Proceedings of Logic Programming and Software
+  Engineering 2000', London, U.K.
+
+\harvarditem[Seres~\& Spivey]{Seres~\& Spivey}{1999}{SS99}
+Seres, S.~\& Spivey, M.  (1999), Embedding {P}rolog into {H}askell, {\em in}
+  `Proceedings of HASKELL 1999', Paris, France.
+
+\harvarditem[Sheeran]{Sheeran}{1989}{She89}
+Sheeran, M.  (1989), Describing hardware algorithms in \uppercase{R}uby, {\em
+  in} A.~David, ed., `IFIP WG 10.1 workshop on Concepts and Characteristics of
+  Declarative Systems, Budapest 1988', North-Holland.
+
+\harvarditem[Sheeran~\& Jones]{Sheeran~\& Jones}{1987}{SJ87}
+Sheeran, M.~\& Jones, G.  (1987), Relations + higher-order functions = hardware
+  descriptions, {\em in} W.~E. Proebster~\& H.~Reiner, eds, `Proceedings of the
+  IEEE Comp Euro 87: VLSI and Computers', Hamburg, pp.~303--306.
+
+\harvarditem[SICS]{SICS}{1997}{SICS97}
+SICS  (1997), \uppercase{SICS}tus \uppercase{P}rolog user manual, release~3.6,
+  Swedish Institute of Computer Science.
+
+\harvarditem[Somogyi et al.]{Somogyi, Henderson~\& Conway}{1995}{SHC95}
+Somogyi, Z., Henderson, F.~J.~\& Conway, T.  (1995), Mercury: an efficient
+  purely declarative logic programming language, {\em in} `Proceedings of the
+  Australian Computer Science Conference', Glenelg, Australia, pp.~499--512.
+
+\harvarditem[Speirs et al.]{Speirs, Somogyi~\& S{\o}ndergaard}{1997}{SSS97}
+Speirs, C., Somogyi, Z.~\& S{\o}ndergaard, H.  (1997), Termination analysis for
+  \uppercase{M}ercury, {\em in} P.~V. Henternryck, ed., `Static Analysis:
+  Proceedings of the Fourth International Symposium', Vol. 1302 of {\em Lecture
+  Notes in Computer Science}, Springer.
+
+\harvarditem[Spivey]{Spivey}{1996}{Spi96}
+Spivey, M.  (1996), {\em An introduction to logic programming through
+  {P}rolog}, Prentice-Hall.
+
+\harvarditem[Stickel]{Stickel}{1988}{Sti88}
+Stickel, M.~E.  (1988), `A \uppercase{P}rolog technology theorem prover:
+  Implementation by an extended \uppercase{P}rolog compiler', {\em Journal of
+  Automated Reasoning} {\bf 4},~353--380.
+
+\harvarditem[Tamaki~\& Sato]{Tamaki~\& Sato}{1986}{TS86}
+Tamaki, H.~\& Sato, T.  (1986), \uppercase{OLD} resolution with tabulation,
+  {\em in} `Proceedings of the third International Conference on Logic
+  Programming', Vol. 225 of {\em Lecture Notes in Computer Science},
+  Springer-Verlag, pp.~84--98.
+
+\harvarditem[Thom~\& Zobel]{Thom~\& Zobel}{1987}{TZ87}
+Thom, J.~A.~\& Zobel, J.  (1987), \uppercase{NU-P}rolog reference manual,
+  Technical report, Melbourne University.
+
+\harvarditem[Ullman~\& Gelder]{Ullman~\& Gelder}{1988}{UG88}
+Ullman, J.~D.~\& Gelder, A.~V.  (1988), `Efficient tests for top-down
+  termination of logical rules', {\em Journal of the ACM} {\bf
+  35}(2),~345--373.
+
+\harvarditem[Wadler]{Wadler}{1985}{Wad85}
+Wadler, P.  (1985), How to replace failure by a list of successes, {\em in}
+  J.-P. Jouannaud, ed., `Functional Programming Languages and Computer
+  Architecture', Vol. 201 of {\em Lecture Notes in Computer Science},
+  Springer-Verlag, pp.~113--128.
+
+\harvarditem[Warren]{Warren}{1982}{War82}
+Warren, D.  (1982), `Higher-order extensions to \uppercase{P}rolog: Are they
+  needed?', {\em Machine Intelligence} {\bf 10},~441--454.
+
+\harvarditem[Warren]{Warren}{1992}{War92}
+Warren, D.~S.  (1992), `Memoing for logic programs with applications to
+  abstract interpretation and partial deduction', {\em Communications of the
+  ACM}.
+
+\end{thebibliography}

@@ -1,0 +1,30 @@
+# Build output
+build/
+
+# Backups made while updating the build, and editor leftovers
+*.orig
+*~
+*.bak
+.DS_Store
+._*
+
+# Old output: the broken PDF and stale BibTeX and LaTeX files
+/thesis.pdf
+/thesis.blg
+/thesis.out
+/.log
+
+# Unused drafts of figures
+figs/*/old/
+programs/*/old/
+
+# Third-party files the build does not use
+/macros/papersize.sty
+/macros/lgrind.sty
+/macros/harvard.sty
+/macros/xypic/
+/macros/diagrams.tex.gz
+/macros/a4.sty
+/macros/home.sty
+/macros/home2e.sty
+/macros/worcester.sty

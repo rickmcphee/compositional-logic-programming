@@ -1,0 +1,18 @@
+#!/bin/csh -f
+
+set cmd='gnuplot *Q1.gp; gnuplot *Q2.gp; cd ..'
+
+set dirs=(*)
+foreach dir ($dirs)
+    if ( `filetest -d $dir` == 0 ) continue
+    cd $dir
+    set subdirs=(*)
+    foreach subdir ($subdirs)
+	if ( `filetest -d $subdir` == 0 ) continue
+	cd $subdir
+	gnuplot *Q1.gp
+	gnuplot *Q2.gp
+	cd ..
+    end
+    cd ..
+end

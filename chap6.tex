@@ -1,0 +1,568 @@
+\chapter{Evaluation of Compositional Logic Languages}
+\label{chapter:6}
+
+This thesis has proposed a style of compositional logic programming
+based upon a higher-order syntax and the fair selection of subgoals in
+the resolution process.  Furthermore, several prototypical
+implementations for such a language, written in Caml-light, are
+presented in Appendices~\ref{app:A}, \ref{app:B}, and~\ref{app:C}.  In
+this chapter, the performance of these implementations is evaluated
+for the execution of several example programs.  The objective of the
+comparison is to identify the extent to which each interpreter
+satisfies the desiderata for a compositional language, as set out in
+Chapter~\ref{chapter:2}; in particular, we aim to investigate the
+efficiency of each interpreter in terms of the number of resolutions
+steps taken to complete the execution of each program.
+
+Naturally, the implementations presented in the appendices are far
+from optimal in terms of efficiency of execution: their primary roles
+are to elucidate algorithms and suggest appropriate data structures.
+Therefore, comparisons of the execution of the interpreters based on
+processor time consumed are somewhat unhelpful; rather, a comparison
+based on the number of resolution steps performed by each interpreter
+is favoured.  Nevertheless, each interpreter does incur run-time
+overheads beyond those of any Prolog implementation and these are
+acknowledged in the cases where they become prohibitive to the
+execution of a query.
+
+The four interpreters evaluated in this chapter vary only in the
+resolution strategy they adopt.  The strategies, and their appropriate
+definitions elsewhere in the thesis, are as follows: SLD-resolution,
+i.e., Prolog, (Definition~\ref{def:2:SLD}); fair SLD-resolution using
+the naive breadth-first computation rule
+(Definition~\ref{def:3:fairSLD}); fair OLDT-resolution
+(Definition~\ref{def:4:OLDT}); and prioritised fair SLD-resolution
+(Definition~\ref{def:5:fairSLD}).  A graph of performance that charts
+the number of resolutions to the size of the input is provided for
+each example program.
+
+Six programs---some of which are commonly used as performance
+benchmarks in the logic programming community---are featured in the
+comparison.  The initial three programs considered are not explicitly
+compositional in nature but are concerned with compositionality since
+the order of evaluation of the literals in the body of their clauses
+is crucial for efficient computation.  The final three programs are
+simple compositional ones that serve to illustrate the complexity of
+executing this style of program.
+
+
+\section{Reversing lists}
+
+The task of reversing a list, using the standard `naive' algorithm, is
+a classic benchmark for logic programs in the literature.  The program
+for reversing a list is repeated below for convenience.
+\begin{prolog}
+reverse nil nil :- .
+reverse (A:X) Y :- reverse X Z, append Z (A:nil) Y.
+\end{prolog}
+Figure~\ref{fig:6:reverseQ1} depicts the graph of performance of the
+four interpreters for calls to~\literal{reverse} that have their first
+argument bound to a ground list and their second argument free.  The
+graph charts the number of resolution steps taken by each interpreter
+against the length of the list.
+
+In the case of Prolog, we can see from the graph that, for lists of
+length~$n$, calls to~\literal{reverse} perform~$O(n^2)$ resolution
+steps.  Furthermore, notice that the graphs for Prolog and prioritised
+resolution coincide exactly.  The reason for this is that termination
+analysis succeeds for calls to~\literal{reverse} that have their first
+argument instantiated enough with respect to the term-size norm.
+Thus, prioritised resolution is able to evaluate such queries without
+making any fair resolution steps, as described in the previous
+chapter.  By coincidence, the order of literals selected in the
+prioritised resolution is the same as in Prolog.  On the other hand,
+the same calls to~\literal{reverse} using fair SLD-resolution with the
+breadth-first computation rule perform~$O(n^4)$ resolutions.  It
+appears from the graph that fair OLDT-resolution takes a constant
+factor of ten times as many resolutions as Prolog.
+
+\begin{boxfig}
+  \addtolength\textheight{-15.31131pt}
+  \vbox to\textheight{
+    \vfill
+    \begin{center}
+      \input{gnuplot/misc.log/reverse/reverse-Q1}
+    \end{center}
+    \caption{The execution of~$reverse$ with the first argument bound to
+      a ground list and the second argument free.}
+    \label{fig:6:reverseQ1}
+    \vfill
+    \begin{center}
+      \input{gnuplot/misc.log/reverse/reverse-Q2}
+    \end{center}
+    \caption{The execution of~$reverse$ with the first argument free and
+      the second argument bound to a ground list.}
+    \label{fig:6:reverseQ2}
+    \vfill
+    }
+\end{boxfig}
+
+Consider, this time, calls to~\literal{reverse} with the argument
+bindings swapped; the performance of the interpreters is shown in
+Figure~\ref{fig:6:reverseQ2}.  The order of literals in the body of
+the second clause for~\literal{reverse} forces Prolog to loop
+infinitely and is consequently not represented in the graph.  In this
+reversed direction of executing~\literal{reverse}, fair SLD-resolution
+takes a number of resolution steps proportional to the cube of the
+length of its second list.  Although prioritised resolution is unable
+to determine that calls of the current nature terminate, the strategy
+nevertheless executes more efficiently than any of the other
+strategies.  The reason for this is that the call set for prioritised
+resolution contains all the terminating instantiation patterns
+of~\literal{append}.  So, each fair resolution step
+of~\literal{reverse} introduces a terminating call to~\literal{append}
+which is subsequently selected and, thus, restores efficient
+computation.  OLDT-resolution performs only a constant factor of two
+worse than prioritised resolution.
+
+
+
+\section{The frontier of a binary tree}
+
+The predicate~\literal{frontier}, considered in
+Example~\ref{ex:3:frontier}, relates a binary tree to its frontier by
+way of a post-order traversal:
+\begin{prolog}
+frontier (tip A) (A:nil) :- .
+frontier (bin S T) Z :- 
+    frontier S (A:X), frontier T (B:Y), append (A:X) (B:Y) Z.
+\end{prolog}
+In that example, we saw that fair SLD-resolution constructed an
+impractically large search tree for literals of~\literal{frontier}
+whose first argument was free and whose second argument was bound.
+The redundant resolution of many instances of the same literal were
+responsible for this poor behaviour.  In this section, we revisit the
+original example to identify how the other strategies deal with this
+situation.
+
+The execution of calls to~\literal{frontier} with only the second
+argument bound to a ground term is illustrated in
+Figure~\ref{fig:6:flattenQ1}.  Fair SLD-resolution enumerates the
+first few binary trees before generating such a large search space
+that the computation is rendered infeasible in practical terms.  The
+execution of Prolog and prioritised resolution are, again, identical
+even though calls of the current form are not contained in the call
+set of prioritised resolution.  Given a frontier list of
+length~$n\geq1$, the Catalan numbers~\cite{HP91} predict the number of
+binary trees with that list as its frontier according to the following
+formula:
+\begin{equation*}
+  C(n)={\displaystyle{2n\choose n}\over n+1}.
+\end{equation*}
+Despite the exponential number of solutions, OLDT-resolution achieves
+huge efficiency gains over the other strategies by reusing tabled
+resolutions.  Nevertheless, the implementation of tabling presented in
+Chapter~3 is naive---table access and the generation of solutions from
+the table takes time---incurring overheads that result in noticeably
+slow execution.  In addition, OLDT-resolution reports answers for a
+query only once~\emph{every} answer has been computed.
+
+Alternatively, reversing the bindings of the arguments
+to~\literal{frontier}, such that the first argument is a ground binary
+tree, results in the performance shown
+in~Figure~\ref{fig:6:flattenQ2}.  Prolog suffers again from the
+ordering of subgoals in the body of the second clause
+for~\literal{frontier} and fails to terminate for all calls.
+Termination analysis determines that the current calls
+to~\literal{frontier} terminate, allowing prioritised resolution to
+proceed efficiently.  Fair OLDT-resolution and
+prioritised resolution perform the same number of resolutions even
+though the selected literal in each resolution is different.  Finally,
+OLDT-resolution performs slightly under double the number of
+resolutions of the prior two strategies.
+
+\begin{boxfig}
+  \addtolength\textheight{-15.31131pt}
+  \vbox to\textheight{
+    \vfill
+    \begin{center}
+      \input{gnuplot/misc.log/flatten/flatten-Q1}
+    \end{center}
+    \caption{The execution of~$frontier$ with the first argument free and
+      the second argument bound to a ground list.}
+    \label{fig:6:flattenQ1}
+    \vfill
+    \begin{center}
+      \input{gnuplot/misc.log/flatten/flatten-Q2}
+    \end{center}
+    \caption{The execution of~$frontier$ with the first argument bound to
+      a ground tree and the second argument free.}
+    \label{fig:6:flattenQ2}
+    \vfill
+    }
+\end{boxfig}
+
+
+
+\section{Permuting lists}
+
+Permuting lists is another standard program for assessing termination
+behaviour of resolution strategies.  The following
+predicate~\literal{perm} permutes a list:
+\begin{prolog}
+perm nil nil :- .
+perm (A:X) Y :- perm X W, append U V W, append U (A:V) Y.
+\end{prolog}
+A list of length~$n$ has~$n!$ permutations.  The performance of the
+interpreters using predicate~\literal{perm}, with its first argument
+bound to a ground list, is illustrated in Figure~\ref{fig:6:permQ1}.
+Prolog and prioritised resolution share the same efficiency behaviour,
+with OLDT-resolution performing fractionally better, owing to the use
+of tabled resolutions.  Fair SLD-resolution, on the other hand,
+performs twice as many resolutions as the other strategies.
+
+In the other direction, where the second argument is bound to a ground
+list and the first is free, Prolog loops infinitely.  Restoring
+termination in Prolog for such calls requires reversing the order of
+the literals in the body of the second clause for~\literal{perm}.
+However, rewriting programs according to the context in which they are
+used defeats the purpose of declarative programming.  The remaining
+interpreters have their efficiency behaviour documented in
+Figure~\ref{fig:6:permQ2}.  Prioritised resolution is unable to prove
+that these calls to~\literal{perm} terminate but, nevertheless, still
+performs the same number of resolutions that Prolog would, given the
+aforementioned redefinition of~\literal{perm}.  Fair SLD-resolution
+quickly becomes intractable, whereas OLDT-resolution, as in the case
+for~\literal{frontier}, performs efficiently again owing to the
+benefits of tabling.
+
+\begin{boxfig}
+  \addtolength\textheight{-15.31131pt}
+  \vbox to\textheight{
+    \vfill
+    \begin{center}
+      \input{gnuplot/misc.log/perm/perm-Q1}
+    \end{center}
+    \caption{The execution of~$perm$ with the first argument bound to a
+      ground list and the second argument free.}
+    \label{fig:6:permQ1}
+    \vfill
+    \begin{center}
+      \input{gnuplot/misc.log/perm/perm-Q2}
+    \end{center}
+    \caption{The execution of~$perm$ with the first argument free and
+      the second argument bound to a ground list.}
+    \label{fig:6:permQ2}
+    \vfill
+    }
+\end{boxfig}
+
+
+
+\section{Sorting lists of natural numbers}
+\label{section:6:isort}
+
+The example in this section initially considers a compositional
+program to compare Peano natural numbers as a first step towards
+sorting lists of naturals.  The Ruby relations that compare natural
+numbers---originally presented in
+Section~\ref{section:1:sorting}---are used in the following definition
+of~\literal{insert} from Section~\ref{section:2:Prolog}:
+\begin{prolog}
+insert A nil (A:nil)   :- .
+insert A (B:Y) (A:B:Y) :- leq A B.
+insert A (B:Y) (B:Z)   :- gt A B, insert A Y Z.
+\end{prolog}
+Lists of natural numbers are sorted using the implementation of
+insertion sort below.
+\begin{prolog}
+isort X Y :- foldr insert nil X Y .
+\end{prolog}
+The higher-order function~\literal{foldr} is defined as
+\begin{prolog}
+foldr F C nil C   :- .
+foldr F C (A:X) D :- F A B D, foldr F C X B.
+\end{prolog}
+A combinator approach to programming encourages reuse of code which is
+evident in the definition of~\literal{isort} above.  Moreover, the
+declarative underpinnings of a compositional logic language frees the
+programmer from the often difficult job of ensuring a sequential
+ordering of program components.  Indeed, in the case above, Prolog
+already fails to terminate for the expected finite calls to
+both~\literal{leq} and~\literal{gt}.
+
+Consequently, Prolog does not terminate for any calls
+to~\literal{isort} for two reasons: the first is due to the use of the
+comparison relations~\literal{leq} and~\literal{gt} and the second is
+due to the ordering of the literals in the body of~\literal{foldr}.
+The major advantage of the novel resolution strategies presented in
+this thesis is that their efficiency behaviour is largely independent
+of subgoal order.  In turn, the programmer is relieved from
+considering such operational details.  Let us now consider the
+execution of calls to~\literal{isort}.
+
+Fair SLD-resolution makes no practical headway in the execution
+of~\literal{isort} for any argument instantiations.  The performance
+of the remaining two interpreters for calls having their first
+argument bound to ground, unsorted list of naturals is shown in
+Figure~\ref{fig:6:isortQ1}.  The list comprised repetitions of
+naturals descending from~9.  Termination analysis in prioritised
+resolution proves termination for all calls to~\literal{isort}, other
+than those with both arguments not instantiated enough with respect to
+the term-size norm, and calls of the current form execute efficiently.
+Despite this, OLDT-resolution performs better once again because of
+the benefits of tabling.
+
+Indeed, the same is true, though even more markedly, in the opposite
+direction when the second argument bound to a sorted ground list
+(depicted in Figure~\ref{fig:6:isortQ2}).  Calls of this form, with a
+sorted list of length~$n$, have~$n!$ solutions.  Prioritised
+resolution, in this case, again performs in accordance with the
+factorial growth in the number of solutions, without the need for any
+fair resolution steps.
+
+Moreover, consider the following `mixed-mode' query
+\begin{query}
+\label{query:6:isort}
+# :- isort (4:A:C:6:B:5:nil) (1:2:3:Y) .
+\end{query}
+The answer substitutions to this query bind~\literal{Y} to the
+list~\literal{4:5:6:nil} and the variables~\literal{A}, \literal{B},
+and~\literal{C} to the appropriate permutations of~1, 2, and~3.
+Query~(\ref{query:6:isort}) is executed efficiently under prioritised
+resolution, even though both arguments are not instantiated enough
+with respect to the term-size norm (from Example~\ref{ex:5:termsize}).
+The reason for this behaviour is that, at some stage in the
+resolution, subgoals are introduced that are callable and are thus
+executed efficiently.  On the other hand, as explained in
+Section~\ref{section:4:termOLDT}, OLDT-resolution fails to terminate
+for query~(\ref{query:6:isort}), as does Prolog.  Moreover, although
+fair SLD-resolution is guaranteed to construct a finite SLD-tree
+for~(\ref{query:6:isort}), the tree is, in practice, so large that
+fair SLD-resolution is unable to solve it.
+
+\begin{boxfig}
+  \addtolength\textheight{-15.31131pt}
+  \vbox to\textheight{
+    \vfill
+    \begin{center}
+      \input{gnuplot/misc.log/isort/isort-Q1}
+    \end{center}
+    \caption{The execution of~$isort$ with the first argument bound to a
+      ground list of natural numbers and the second argument free.}
+    \label{fig:6:isortQ1}
+    \vfill
+    \begin{center}
+      \input{gnuplot/misc.log/isort/isort-Q2}
+    \end{center}
+    \caption{The execution of~$isort$ with the first argument free and
+      the second argument bound to a ground list of natural numbers.}
+    \label{fig:6:isortQ2}
+    \vfill
+    }
+\end{boxfig}
+
+
+
+
+\section{Reversing lists in Ruby}
+\label{section:6:rev}
+
+In this example, the performance of the interpreters is scrutinised
+when executing Ruby specifications.  In particular, the task of
+reversing lists is revisited, this time using a more compositional
+program than before which is built solely from Ruby combinators.
+Using the Ruby combinators defined in Section~\ref{section:1:ruby}, a
+list may be reversed using the program:
+\begin{prolog}
+rev X Y :- rdr (swap $comp apr) (pair X nil) Y.
+\end{prolog}
+%$
+An instance of~\literal{rev} as a Ruby circuit is shown below where
+each node represents the relation~\literal{swap \$comp apr},
+%$
+which simply reorders wires since~\literal{swap} and~\literal{apr} are
+Ruby primitives.
+\begin{center}
+  \begin{picture}(55,180)(0,0)
+    \shortstack{%
+      \revcircuit{55}{40}{21.5}{
+        \put(21.5,-2.5){\line(0,1){30}}\put(24,-10){}}\\
+      \revcircuit{55}{40}{25.5}{
+        \put(21.5,-2.5){\line(0,1){45}}\put(24,-10){}
+        \put(25.5,-2.5){\line(0,1){30}}\put(24,-10){}}\\
+      \revcircuit{55}{40}{29.5}{
+        \put(21.5,-2.5){\line(0,1){60}}\put(24,-10){}
+        \put(25.5,-2.5){\line(0,1){45}}\put(24,-10){}
+        \put(29.5,-2.5){\line(0,1){30}}\put(24,-10){}}\\
+      \revcircuit{55}{40}{33.5}{
+        \put(21.5,-2.5){\line(0,1){75}}\put(24,-10){}
+        \put(25.5,-2.5){\line(0,1){60}}\put(24,-10){}
+        \put(29.5,-2.5){\line(0,1){45}}\put(24,-10){}
+        \put(33.5,-2.5){\line(0,1){30}}\put(24,-10){}}
+      }
+  \end{picture}
+\end{center}
+
+For calls to~\literal{rev} with the first argument bound to a ground
+list and the second argument free, Prolog does not terminate.
+However, the remaining three interpreters perform within a small
+constant factor of each other, as is shown in
+Figure~\ref{fig:6:revQ1}.  Prioritised resolution is unable to
+determine that any calls to~\literal{rev} terminate and, moreover,
+actually performs marginally more resolutions than both of the two
+other strategies.  
+
+With the bindings to arguments reversed, Prolog is still unable to
+terminate.  The graph comparing the results of each of the other
+interpreters for queries of this form is illustrated in
+Figure~\ref{fig:6:revQ2}.  Here, it is clear that OLDT-resolution once
+again outstrips the other strategies in terms of resolutions
+performed.
+
+\begin{boxfig}
+  \addtolength\textheight{-15.31131pt}
+  \vbox to\textheight{
+    \vfill
+    \begin{center}
+      \input{gnuplot/ruby.log/rev/rev-Q1}
+    \end{center}
+    \caption{The execution of~$rev$ with the first argument free and the
+      second argument bound to a ground list.}
+    \label{fig:6:revQ1}
+    \vfill
+    \begin{center}
+      \input{gnuplot/ruby.log/rev/rev-Q2}
+    \end{center}
+    \caption{The execution of~$rev$ with the first argument bound to a
+      ground list and the second argument free.}
+    \label{fig:6:revQ2}
+    \vfill
+    }
+\end{boxfig}
+
+In the previous examples, prioritised resolution performed efficiently
+in all directions since termination analysis generated a sufficiently
+comprehensive set of callable literals in each case.  However, as
+witnessed here, prioritised resolution can regress back to the poor
+efficiency behaviour of fair SLD-resolution should its set of callable
+literals be insufficient.  The disappointing performance of
+prioritised resolution in this example is due to the limitations of
+the implementation of termination analysis.  In particular, constraint
+analysis is unable to infer constraints for a large proportion of
+predicates which makes their proof of termination impossible.
+
+Moreover, the inability to prove termination for some predicates in a
+program often cascades down the predicate dependency graph which
+results in a large portion of predicates in a program having no
+terminating instantiation patterns.  This deficiency with the
+termination analysis is fortunately not intrinsic: as outlined in
+Section~\ref{section:5:constraint}, alternative constraint analyses
+are able to infer the constraints necessary to prove that calls
+to~\literal{rev} terminate.  A prototype implementation of the
+termination analysis in Section~\ref{section:5:ta} that permits the
+manual insertion of the constraints inferred by other constraint
+analyses verifies this hypothesis and restores efficient computation
+of~\literal{rev} using prioritised resolution.
+
+
+
+\section{Sorting lists of natural numbers in Ruby}
+
+A compositional style of logic programming relies heavily on the
+underlying computation strategy of the language to ensure efficient
+execution and termination of programs.  Moreover, unravelling a
+hierarchy of combinators into a corresponding procedural logic
+program, amenable to execution in Prolog, can be a non-trivial
+undertaking. Indeed, this observation is corroborated by the fact
+that, even after reordering literals in the body of some clauses,
+Prolog is still unable to terminate for almost all Ruby programs.
+
+The Ruby comparison operator~\literal{cmp} from
+Section~\ref{section:1:sorting}, that sorts pairs of natural numbers
+is no exception to this poor behaviour of Prolog.  The performance of
+each remaining interpreter when executing~\literal{cmp} is shown in
+Figure~\ref{fig:6:cmpQ1}.  There, it can be seen that each interpreter
+performs within a constant factor of one other.  However, the
+execution of~\literal{sort}, again from
+Section~\ref{section:1:sorting}, is not possible in practice for any
+permutation of argument instantiations when using any strategy other
+than fair OLDT-resolution.  Fair OLDT-resolution is able to sort a
+ground list of naturals and also permute a sorted such list.
+Prioritised resolution of~\literal{sort} is unable to prove
+termination for any instantiation pattern of~\literal{sort} for the
+reasons given in Section~\ref{section:6:rev}.
+
+\begin{boxfig}
+  \addtolength\textheight{-15.31131pt}
+  \vbox to\textheight{
+    \vfill
+    \begin{center}
+      \input{gnuplot/ruby.log/cmp/cmp-Q1}
+    \end{center}
+    \caption{The execution of~$cmp$ with the first argument free and the
+      second argument bound to a ground list.}
+    \label{fig:6:cmpQ1}
+    \vfill
+    \begin{center}
+      \input{gnuplot/ruby.log/cmp/cmp-Q2}
+    \end{center}
+    \caption{The execution of~$cmp$ with the first argument bound to a
+      ground list and the second argument free.}
+    \label{fig:6:cmpQ2}
+    \vfill
+    }
+\end{boxfig}
+
+
+\section{Summary}
+
+In this chapter, several logic programs, ranging from standard ones to
+compositional ones, were executed in four different logic programming
+interpreters to assess the extent to which each was able to support
+compositionality.  Each interpreter employed a different operational
+strategy using one the following: SLD-resolution (Prolog), fair
+SLD-resolution using the breadth-first computation rule, fair
+OLDT-resolution, and prioritised fair SLD-resolution.  The performance
+of each interpreter was compared against one another by the number of
+resolution steps taken to complete the evaluation of each example
+program.
+
+Prolog is only able to execute carefully constructed programs that
+pander to the left-to-right computation rule.  Consequently,
+compositional programs invariably fail to terminate in Prolog often
+without producing any solutions.  The left-to-right computation rule
+effectively prohibits Prolog from executing most programs in more than
+one direction.  Fair SLD-resolution partially overcomes these
+limitations by allowing the termination of simple programs in a
+variety of directions.  However, fair SLD-resolution exhibits
+efficiency behaviour that is difficult to predict in practice and,
+consequently, identifying the programs it can execute in reasonable
+time is difficult.  Indeed, more often than not, fair SLD-resolution
+using the breadth-first computation rule results in exponential
+execution time.
+
+The two novel computation strategies presented in this thesis provide
+a better foundation for executing compositional programs than either
+Prolog or fair SLD-resolution.  In the majority of the examples of
+this chapter, fair OLDT-resolution performs far fewer resolutions than
+any other strategy.  The main reason for this efficiency is the
+elimination of redundant computation.  The price paid for such
+desirable efficiency is the loss of the termination guarantees of fair
+SLD-resolution.  Also, the local scheduling of answers in fair
+OLDT-resolution, as described in Section~\ref{section:4:fairOLDT},
+means that solutions to a query are reported only once all of them are
+determined.  Therefore, if an infinite number of solutions exists for
+a query then fair OLDT-resolution will be unable to report them.
+
+Prioritised fair SLD-resolution provides the most promising basis for
+executing compositional programs: it restores the termination
+properties of fair SLD-resolution abandoned by fair OLDT-resolution
+and also executes more efficiently than fair SLD-resolution.
+Prioritised resolution relies on termination analysis for its
+efficiency behaviour since each callable literal will be executed
+efficiently.  Even in cases when some literals are unable to be proved
+terminating, prioritised resolution still performs efficiently.  The
+reason for this favourable behaviour is that floundered goals---those
+that do not contain any callable literals---can introduce callable
+literals after a fair resolution step and hence restore efficient
+computation.  However, the reliance on termination analysis means that
+any of the limitations it may suffer from are subsequently reflected
+in prioritised resolution.  Indeed, the termination analysis presented
+in Chapter~\ref{chapter:5} does have a few limitations as discussed in
+Section~\ref{section:5:extensions}, the most detrimental being the
+constraint analysis it adopts.  Fortunately, more comprehensive
+constraint analyses exist that allow termination analysis to prove the
+termination of many more programs.  In turn, prioritised resolution is
+able to execute more efficiently.
+

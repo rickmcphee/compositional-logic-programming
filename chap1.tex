@@ -1,0 +1,919 @@
+\chapter{Introduction}
+\label{chapter:1}
+
+%\subsubsection*{Combinators have proven their worth in FP}
+
+One of the primary strengths of functional programming languages is
+their ability to split up programs into small, mind-sized pieces.
+Through the use of higher-order operators, or~\emph{combinators}, one
+can capture common idioms of program composition.  Apart from the
+aesthetic benefits and the increased readability of programs,
+employing combinators encourages the formulation of general
+mathematical results about programs~\cite{Bac85}.  In turn, such
+results facilitate concise verification of the equivalence of programs
+and permit the derivation of functional programs from mathematical
+specifications~\cite{Bir87}.  Also, because combinators are defined by
+the user, they can be tailored to specific applications: for example,
+to parsing~\cite{Hut92a}, pretty-printing~\cite{Hug95}, graphical user
+interfaces \cite{HC95}, or capturing patterns of parallel
+computation~\cite{Dar93}.
+
+%\subsubsection*{Combinators are also good for relational specifications}
+
+Recently, members of the program derivation
+community~\cite{BdM96,BvK95,ABHVvdW92,JS90} have shown that it is
+often useful to use a relational calculus to derive programs from
+specification, rather than a purely functional one, since a relational
+calculus provides a natural treatment of nondeterminism and function
+converses; these two elements combine to form a calculus whose
+primitive constructs are more powerful than those available in a
+functional one.  Furthermore, the flexibility of a relational calculus
+can help to clarify and simplify the structure of proofs made in the
+calculus~\cite{BdM94}.
+
+%\subsubsection*{Desirable to prototype such specs}
+
+The main drawback is that, of all the relational calculi being
+developed~\cite{BdM96,Mol93,Bac93,JS90,SS88}, no language exists in
+which the relational expressions being derived can be directly
+executed.  Two notable exceptions are~\cite{Cat93,Hut92b}, although
+both of these are more concerned with executing certain types
+of~\emph{programs} than with the prototyping of~\emph{specifications}.
+The absence of a widely accepted notion of relational computation
+prohibits the prototyping of specifications in a relational notation
+and hinders the understanding of why some relational transformations
+lead to an efficient program and others do not.  Of the existing
+declarative programming paradigms, the logic paradigm allows direct
+execution of very high-level specifications---through the application
+of nondeterminism and program converses---whilst the functional
+paradigm requires a specification to be phrased more algorithmically
+due to the distinction between input and output.  However, functional
+languages provide more support for composing specifications.
+
+The logic programming community has also recognised the benefits of
+compositionality and the issue has been explored in the design of
+functional logic~\cite{Han97,Llo95,Han94,MR92,Red87,BL86} and
+higher-order logic languages~\cite{NM88}.  Moreover, this work focuses
+on executable languages and even addresses questions of efficient
+execution.  Nevertheless, such languages still fail to support the
+direct execution of the relational expressions derived in the calculi
+above.
+
+%\subsubsection*{Why previous attempt don't meet this goal}
+
+The main deficiency of these new logic languages and, indeed, the
+traditional languages like Prolog~\cite{COLMERAUER73} and
+Mercury~\cite{SHC95}, for executing relational programs stems from
+their predominant use of the left-to-right computation rule which
+effectively bans the use of relational composition and converse.
+Programs executed in such languages often loop infinitely, unless
+extra-logical annotations are added to them.  By doing so, however,
+the declarative underpinnings of relational programming are lost, as
+is the ability to reason abstractly about such programs.
+
+Despite the widespread use of the left-to-right computation rule in
+the logic programming community, its limitations have been
+acknowledged by the introduction of coroutining computation
+rules~\cite{Kap93,Naish92,Nai85} in languages such as
+NU-Prolog~\cite{TZ87}.  Coroutining rules attempt to overcome the
+inflexibility of the left-to-right one by selecting literals in a goal
+depending upon the pattern of instantiation of their arguments.  The
+result is increased flexibility that allows more programs to terminate
+than does the left-to-right computation rule.  However, automatically
+determining precisely which instantiation patterns for a program will
+lead to its efficient execution is a difficult
+undertaking~\cite{Kap92}.  Consequently, a coroutining logic language
+can often rely too heavily on the programmer's particular choice of
+instantiation patterns to facilitate efficient computation.
+
+An alternative approach to address the shortcomings of the
+left-to-right computation rule when executing compositional programs
+was presented by~\cite{HFN96,FNH95} who abandoned explicit recursion
+in favour of providing structurally recursive combinators over the
+list data type.  To encapsulate recursion of this nature in Prolog,
+\cite{HFN96} provided multiple versions of each combinator and used
+groundness analysis~\cite{AE93} to determine at run-time the most
+appropriate implementation to use during the resolution of the
+selected literal.  The disadvantage of such an approach to realising
+compositional logic programming is that every recursive data type must
+be analysed to determine all of its possible combinator forms and,
+furthermore, their use is restricted to ground arguments.  Moreover,
+despite the virtues of compositionality, there are occasions when
+programming only with combinators is inconvenient and explicit
+recursion is preferable: an observation that is also true in
+functional programming.
+
+Another deficiency of most existing logic languages, that becomes
+evident when writing compositional programs in them, is their lack of
+adequate support for higher-order programming constructs.  One recent
+attempt to rekindle interest in higher-order logic programming in
+Prolog~\cite{Naish96} suggests once more the use of the extra-logical
+construct first introduced by~\cite{War82} which has largely been
+overlooked by the community over the years.  This construct provides a
+more faithful analogy to the higher-order programming style found in
+the functional paradigm than the one adopted by languages like
+Mercury.  Nevertheless, the application of cumbersome extra-logical
+predicates by the programmer hinders the declarative formulation of
+programs.  Furthermore, any style of higher-order programming in
+Prolog inherits the left-to-right computation rule and, in turn, the
+poor termination behaviour of compositional programs.
+
+The major exception to the lack of support for compositionality in
+logic programming is provided by the higher-order
+language~\lprolog~\cite{NM88} which allows higher-order programs to be
+constructed naturally, without the need for extra-logical predicates.
+This advantage over Prolog led~\cite{GH95} to propose a general
+characterisation of structural recursion in~\lprolog, suitable for
+certain common data types, through the provision of a handful of
+combinators.  Although these combinators form a solid basis for
+writing compositional programs, the inheritance of the left-to-right
+computation rule in~\lprolog{} once again hinders their execution.
+
+All the above approaches to support compositional programming are
+based upon the computational process of resolution.  However,
+alternative computation mechanisms have recently been suggested for
+logic programming.  For example, \cite{LB94} propose a computational
+model based upon rewriting relational expressions directly using a set
+of relational axioms.  This line of work, though, is still in
+development and it remains to be seen whether it can provide an
+effective method of evaluating relational expressions.
+
+
+\subsection*{Contributions of the thesis}
+
+The aim of this thesis is to design and implement a compositional
+logic programming language that overcomes the problems of executing
+relational specifications in existing logic languages and, ultimately,
+to bridge the gap between the methodology and practice of relational
+programming.  In the following definition, we pin down the notion of
+compositionality adopted in this thesis.
+
+\begin{definition}[Compositional logic programming]
+  A~\emph{combinator} is a predicate that takes one or more partially
+  applied predicates as arguments.  A~\emph{compositional logic
+    programming language} allows programs to be constructed using both
+  the primitive connectives of the language and user-defined
+  combinators such that the termination behaviour of the program is
+  independent of the way in which it is composed.
+\end{definition}
+
+The first contribution of this thesis is the identification and
+realisation of a compositional style of logic programming.
+Compositional logic languages benefit from being able to execute
+high-level specifications that are bereft of the algorithmic detail
+commonly required in existing programming languages.  Consequently, a
+compositional logic language frees the programmer from the burden of
+writing programs with regard to the language's execution order.  The
+downside of this declarative style, however, is that a compositional
+language can never be expected to compete in terms of efficiency with
+programming languages that have a rigid evaluation order.  Even though
+such languages are unable to execute naturally the style of programs
+proposed in this thesis, from the outset we emphasise that the purpose
+of a compositional language is to prototype specifications, rather
+than to execute algorithms; once a specification is refined to an
+actual program, it should be implemented in an efficient programming
+language designed for that purpose.
+
+Despite the attempts discussed earlier to introduce higher-order
+programming into the logic community, its limited acceptance can be
+attributed to an incomplete analysis of the language features
+necessary to support faithfully such a style of logic programming.
+This thesis identifies, for the first time, a particular set of
+requirements that complements compositional logic programming.  One
+such requirement is the curried representation of terms in the
+language to allow the partial application of predicates.  True, Prolog
+permits this style of partial application---albeit as something of an
+afterthought---though it requires the cumbersome use of extra-logical
+predicates.  The use of curried terms permits the majority of
+higher-order programming constructs required for compositionality, yet
+without the need for unnatural syntax.  Moreover, the impact of
+curried terms on the operational mechanisms of a logic language, in
+particular the unification algorithm, is insignificant.  Although the
+higher-order logic language~\lprolog{} also supports a curried syntax,
+the price paid for this is the adoption of higher-order unification
+which is an undecidable procedure in general.  The curried
+representation of terms proposed in this thesis permits a
+compositional style of programming without the need for either
+extra-logical predicates or higher-order unification.
+
+Another contribution of this thesis is the identification that
+a~\emph{fair} computation rule is crucial for the support of
+compositionality.  We rediscover fair SLD-resolution~\cite{LM84} from
+logic programming and prove that it guarantees the termination of a
+logic program whenever any other resolution strategy would terminate
+for it.  Therefore, fair SLD-resolution rectifies the infinite looping
+of compositional programs often experienced in Prolog whenever
+possible within the confines of resolution.  Despite its theoretical
+elegance, however, fair SLD-resolution using the `breadth-first'
+computation rule, as opposed to Prolog's depth-first (left-to-right)
+one, results in efficiency behaviour that is difficult to predict.
+Moreover, a prior attempt to rectify the efficiency problems of fair
+SLD-resolution~\cite{Jan91} fails to generalise to compositional
+programs.  This thesis contributes two novel implementations of
+resolution that provide better support for compositional programming
+than existing techniques.
+
+The first method, based on recording (or tabling) the results of
+individual resolutions, extends existing work on the tabled evaluation
+of logic programs~\cite{CSW95,War92,TS86} to improve the termination
+behaviour of fair SLD-resolution in practice.  Such behaviour is
+achieved both by eliminating redundant subcomputations in a resolution
+and by expanding the theoretical class of terminating programs beyond
+that of SLD-resolution.  Secondly, we suggest a novel fair computation
+rule that selects literals in a goal depending on whether their
+resolution is known to terminate.  We achieve this by adapting an
+existing termination test for logic programs~\cite{LS97} to use the
+new computation rule and we craft a static analysis of logic programs
+to determine the set of terminating literals for a program.  Although
+termination analysis has recently been used to verify the correctness
+of logic programs~\cite{SSS97}, the application of it to improve the
+execution efficiency of logic programs is novel.
+
+In this thesis, only definite programs---those free of occurrences of
+negation---are considered in order to keep the discussion focussed on
+the important issues regarding compositionality.  However, the
+compositional languages presented in this thesis can be extended to
+encompass normal programs---those that may contain negative
+literals---by implementing negation-as-failure through the use of a
+``safe'' computation rule~\cite{Llo87}.  A safe computation rule
+selects negative literals for resolution only when they are ground so
+as to avoid introducing unsound answer substitutions.  A fair
+computation rule can be extended with the notion of safeness by simply
+delaying the resolution of all negative literals until they are ground
+and, once selected for resolution, must be resolved away completely so
+that the success or failure of its resolution can be noted.
+
+
+\subsection*{Overview of the thesis}
+
+The thesis is organised into seven chapters.  In the remainder of this
+chapter, we present two substantial programming examples---implemented
+in the actual compositional language developed in this thesis---to
+demonstrate the desirability of the novel style of compositional logic
+programming.  Previous attempts to promote a combinatory style of
+logic programming~\cite{HFN96,GH95} have lacked adequate examples
+which illustrate the practical benefits of constructing programs from
+combinators.  The first example provides a set of combinators that
+serves to build both parsers and pretty-printers simultaneously, and
+the second is an implementation of the relational hardware description
+language Ruby~\cite{JS90}.
+
+Chapter~\ref{chapter:2} establishes a collection of desiderata for a
+compositional programming language and uses it to examine the
+suitability of various programming paradigms for supporting
+declarative relational programs.  The paradigms considered are
+functional, logic, and higher-order logic programming.  After the
+investigation, we explain why each of these paradigms fails to satisfy
+fully our requirements for a relational programming language.
+
+In Chapter~\ref{chapter:3}, we identify the language features
+necessary to support relational programming in a logic language: a
+curried representation of terms which allows a natural syntax for
+compositional programs; and a fair computation rule which guarantees
+the termination of programs whenever possible by any other resolution
+strategy.  We also explain why the choice of search strategy in a
+compositional language is orthogonal to the choice of computation
+rule.  We then show that despite the elegant theoretical benefits
+of fair SLD-resolution, its efficiency behaviour in practice is
+difficult to predict.  We end the chapter by discussing why
+coroutining computation rules fail to provide an adequate basis for
+compositional programming.
+
+In Chapter~\ref{chapter:4}, we review the notion of tabled evaluation
+of logic programs~\cite{TS86} and introduce `fair' tabling techniques,
+called fair OLDT-resolution, to overcome the practical limitations of
+fair SLD-resolution experienced when executing compositional programs.
+Tabling is able to achieve this by eliminating redundant computation
+and avoiding the cycles that are intrinsic to left-recursive programs.
+Fair tabling techniques also address the termination problems
+experienced by existing tabling systems that inherit the left-to-right
+computation rule from Prolog.  However, the drawback is that fair
+tabled evaluation loses the desirable termination property of fair
+SLD-resolution which guarantees the termination of a query should any
+other resolution strategy terminate for it.
+
+In Chapter~\ref{chapter:5}, we reinstate the termination property of
+fair SLD-resolution yet improve upon its efficiency behaviour by
+developing a novel fair computation rule called prioritised fair
+SLD-resolution.  We present a new computation rule that selects
+literals for resolution if its resolution is known to terminate; this
+determination is made via an original adaptation of an existing
+termination test for logic programs~\cite{LS97}.
+
+The penultimate chapter presents a comparison between the performance
+of four resolution strategies---SLD-resolution, fair SLD-resolution,
+fair OLDT-resolution, and prioritised fair SLD-resolution---when
+executing various compositional programs in terms of the number of
+resolution steps taken to complete their computation successfully.
+Finally, Chapter~\ref{chapter:7} presents the conclusions of the
+thesis and suggests possible areas of future work.
+
+Three appendices to the thesis contain respective implementations of
+the resolution strategies presented in Chapters~\ref{chapter:3},
+\ref{chapter:4}, and~\ref{chapter:5} in an effort to formalise the
+important algorithms and data structures presented in the thesis,
+allow comparisons to be made between the three strategies, and provide
+a platform from which more efficient implementations can be launched.
+
+
+
+\section{Combinator parsing and pretty-printing}
+\label{section:1:parsing}
+
+In functional programming, the preferred method of writing parsers is
+through the use of~\emph{parsing combinators}~\cite{Hut92a}.  The
+reasons for this preferential position are the speed of creating such
+parsers, the simplicity of their structure, and the ease with which
+the parsers can be modified.  Combinator parsers in functional
+languages make essential use of compositionality and higher-order
+programming.  Ambiguous grammars are dealt with by appealing to the
+classic ``list of successes'' approach~\cite{Wad85}, which
+encapsulates a form of backtracking.  Traditional logic programming
+languages are, for the most part, unsuitable for a combinatory
+approach to programming since features like currying and higher-order
+programming are not generally supported.
+
+In this example, it is shown how our compositional logic programming
+language proves adequate for implementing combinator parsers.  As we
+shall see, our parsers are also more symmetrical than their functional
+counterparts; later, we run our parsers ``backwards''---taking full
+advantage of the expressive power of the logic language---thus
+producing a pretty-printer for our grammar without expending any
+additional programming effort.
+
+
+\subsubsection*{Primitive parsers}
+
+The structural simplicity of combinator parsers stems from the
+hierarchical nature in which they are derived; from a discrete set of
+primitive parsing constructs, we can build elaborate parsers for
+sophisticated grammars.  Each parser is represented by a predicate in
+the logic program.  The ``input'' to our parsers is a list of
+characters and the ``output'' consists of both the converted part of
+the input string, called the~\emph{value}, and the unconsumed
+remainder of the input.  A pair is represented by~\literal{(a,b)} in
+the language and lists are constructed by the symbols~\literal{nil},
+which denotes the empty list, and~`\literal{:}', which denotes
+infix~cons.
+
+The first primitive parser is
+\begin{prolog}
+succeed V X V X :- .
+\end{prolog}
+that consumes no input and always succeeds with some predetermined
+value~\literal{V}.  In a logic programming language, we do not require
+a parser that always fails; we simply inherit the failure of a parser
+from the lack of a proof for a parse, i.e., if a parser fails then the
+interpreter simply indicates~\literal{no}.  The parser
+\begin{prolog}
+satisfy P (A:X) V Y :- P A, succeed A X V Y .
+\end{prolog}
+provides a good illustration of this phenomenon since any~\literal{A}
+that does not satisfy the predicate~\literal{P} will result in failure
+of~\literal{satisfy}.
+
+Another primitive parser
+\begin{prolog}
+literal A X V Y :- satisfy (eq A) X V Y .
+\end{prolog}
+succeeds when the first character in the input string~\literal{X}
+matches~\literal{A}.  The predicate~\literal{eq} determines the
+equality of two terms by unifiability.  The curried use
+of~\literal{eq} above demonstrates a particularly convenient syntactic
+notation corresponding to that found in functional programming.
+
+By now the explicit replication of logic variables in our predicate
+definitions may appear tedious: after all, in functional programming
+we simply omit redundant parameters.  Indeed, there is no fundamental
+reason for preventing this form of $\eta$-conversion of terms in our
+language.  Such syntactic changes to our language compliment
+compositionality and their inclusion in a complete language
+implementation would be desirable.
+
+
+
+\subsubsection*{Parsing combinators}
+
+One of the aims of combinator parsing is to facilitate an easy
+translation from a~BNF description of a grammar to its parser.  To
+achieve this, we provide a number of higher-order predicates, taking
+parsers to parsers, that correspond to the various constructs of BNF.
+For instance, we can define the choice operator of~BNF as the
+higher-order predicate~\literal{or}:
+\begin{prolog}
+(P_1 $or P_2) X V Y :- P_1 X V Y.
+(P_1 $or P_2) X V Y :- P_2 X V Y.
+\end{prolog}
+The unary operator~`\$' permits the infix use of a predicate.
+Additionally, we define the sequential composition of two parsers
+using the predicate~\literal{then}:
+\begin{prolog}
+(P_1 $then P_2) X (pair V W) Y :- P_1 X V Z, P_2 Z W Y.
+\end{prolog} %$
+
+To build useful parsers, we provide for the direct manipulation of
+values returned by a parser.  For example, as we proceed with a parse
+we could envisage the construction of an abstract syntax tree or some
+immediate semantic evaluation of the parsed expressions.  The
+parser~\literal{P \$using F} performs this task by applying the
+arbitrary predicate~\literal{F} to the value returned by the
+parser~\literal{P}.  The new value is then passed on to the next stage
+in the parse.
+\begin{prolog}
+(P $using F) X V Y :- P X W Y, F W V.
+\end{prolog}
+
+The following parser~\literal{many} embodies the repetitious
+application of some parser~\literal{P} to the input, analogous to the
+BNF construct~$P^*$.
+\begin{prolog}
+many P X V Y :- (((P $then (many P)) $using cons) or 
+                               (succeed nil)) X V Y.
+\end{prolog}
+The predicate~\literal{cons} is defined 
+as~\literal{cons (A,X) (A:X) :- }.
+As well as the construct~$P^*$, BNF also provides the notation~$P^{+}$
+which selects strictly greater than zero items from term~$P$.  The
+corresponding parser~\literal{some} is a simple variant of the
+parser~\literal{many} and is defined below:
+\begin{prolog}
+some P X V Y :- ((P $then (many P)) $using cons) X V Y.
+\end{prolog}
+
+A grammar invariably contains certain reserved words and symbols
+which, although vital for guiding the logical structure of expressions
+in the parse, play no further role after performing this duty.
+Therefore, it is useful to discard the values of these items during
+the course of a parse.  The two combinators~\literal{xthen}
+and~\literal{thenx} perform exactly this task and are defined below:
+\begin{prolog}
+(P_1 $xthen P_2) X V Y :- ((P_1 $then P_2) $using snd) X V Y.
+(P_1 $thenx P_2) X V Y :- ((P_1 $then P_2) $using fst) X V Y.
+\end{prolog}%$
+The parser~\literal{xthen} discards the first component of the value
+pair, using~\literal{snd (A,B) B :-}, and~\literal{thenx} discards the
+second component, using~\literal{fst~(A,B) A :-}, before proceeding
+with the remainder of the parse.
+
+
+
+\subsubsection*{Parsing simple, numerical expressions}
+
+We now give an example of parsing the expressions of a small
+calculator using the combinators presented earlier.  The BNF grammar
+for the calculator is as follows:
+\begin{align*}
+  e& \bnf t+t~|~t-t~|~t\\
+  t& \bnf f*f~|~f/f~|~f\\
+  f& \bnf digit^{+}~|~(e)
+\end{align*}
+Of course, `\literal{/}' and~`\literal{-}' are not associative and, to
+keep matters simple, we require that extra parentheses are inserted in
+expressions to explicitly dictate associativity.  Therefore, an
+expression like~\literal{1-2-3} does not parse but~\literal{1-(2-3)}
+or~\literal{(1-2)-3} will.
+
+\begin{boxfig}
+\begin{prolog}
+e X V Y :- ((((t $then ((literal \'{+}\') $xthen t)) $using plus) $or
+     ((t $then ((literal \'{-}\') $then t)) $using minus)) $or t) X V Y.
+    
+t X V Y :- ((((f $then ((literal \'{*}\') $xthen f)) $using times) $or
+     ((f $then ((literal \'{/}\') $xthen f)) $using divide)) $or f) X V Y.
+    
+f X V Y :- ((number $using value) $or
+     ((literal \'{(}\') $xthen (e $thenx (literal \'{)}\')))) X V Y.
+\end{prolog}
+\begin{minipage}{.5\textwidth}
+\begin{prolog}    
+digit A :- elem A ``0123456789".
+value X (num X) :- .
+plus (pair X Y) (add X Y) :- .
+\end{prolog}
+\end{minipage}
+\begin{minipage}{.5\textwidth}
+\begin{prolog}
+minus (pair X Y) (sub X Y) :- .
+times (pair X Y) (mul X Y) :- .
+divide (pair X Y) (div X Y) :- .
+\end{prolog}
+\end{minipage}
+\begin{prolog}    
+number X V Y :- some (satisfy digit) X V Y.
+parse X V Y :- e X V Y.
+\end{prolog}
+  \caption{The combinator parser for a simple calculator.}
+  \label{fig:1:calc}
+\end{boxfig}
+
+The translation from the above grammar to its parser is
+straightforward since each BNF construct in the grammar has an
+analogous combinator in the program.  The parser is presented in
+Figure~\ref{fig:1:calc}.  The predicate~\literal{parse} can be used to
+parse numerical expressions into their abstract syntax trees which are
+built from the constructors~\literal{add}, \literal{sub},
+\literal{mul}, \literal{div}, and~\literal{num}.  As an example, we
+can write the parser
+\begin{prolog}
+# :- parse ``2+(4-1)*3" V Y.
+\end{prolog}
+This produces the following solutions:
+\begin{prolog}
+V = add (num ``2") (mul (sub (num ``4") (num ``1")) (num ``3"))
+Y = ``~" ;
+V = add (num ``2") (sub (num ``4") (num ``1"))
+Y = ``*3" ;
+V = num ``2"
+Y = ``+(4-1)*3" ;
+no
+\end{prolog}
+An expression that cannot be parsed is rejected by the parser, e.g.,
+the query
+\begin{prolog}
+# :- parse ``+(4-1)*3" V Y.
+\end{prolog}
+fails.
+
+
+\subsubsection*{Pretty-printing}
+\label{section:1:pretty}
+
+One of the most interesting and appealing aspects of programming a
+parser in a logic programming language is that, to some extent,
+pretty-printing comes free with the parsing program.  Pretty-printing
+is the converse operation of parsing and, by exploiting the
+declarative nature of the logic language, we immediately obtain a
+pretty-printer by running our parser backwards.  The following query
+illustrates this point.
+\begin{query}
+\begin{gathered}
+\label{query:1:infinite}
+# :- parse X (add (num ``2") \\
+                  (mul (sub (num ``4") (num ``1")) (num ``3"))) ``~".
+\end{gathered}
+\end{query}
+This query produces the infinite sequence of solutions
+\begin{prolog}
+X = ``2+(4-1)*3" ;
+X = ``2+(4-(1))*3" ;
+X = ``2+(4-((1)))*3" .
+yes
+\end{prolog}
+There are, of course, an infinite number of possible pretty-prints for
+the expression since we can indefinitely supply redundant parentheses
+in the manner shown above.  As we shall see later in this thesis, it is
+important for our logic programming language to employ a particular
+computation rule in order to terminate whenever possible and, for the
+programs that are unable to terminate, provide a fair enumeration of
+the possible solutions.  So, for example, the strategy would avoid the
+immediate report of solutions formed by consecutively inserting
+parentheses in~(\ref{query:1:infinite}).  (This point is discussed
+further in Section~\ref{section:3:strategies}.)
+
+Our pretty-printer inherits all its knowledge regarding sophisticated
+layout, e.g., offside rules and indentation conventions, from the
+parser.  However, since our parser is relatively simple, our
+pretty-printer is consequently simple also.  Achieving the complexity
+of a pretty-printer written exclusively for the task,
+like~\cite{Hug95}, would involve extending the parser of this section
+with additional combinators to capture the required features.
+Although we do not describe the details here, combinator parsers allow
+such extensions to be carried out easily.
+
+
+
+\section{Ruby}
+\label{section:1:ruby}
+
+In this example, we show how to implement the
+Ruby~\cite{JS93,JS90,She89} relational language in the actual
+compositional language developed in the subsequent chapters of the
+thesis.  Until now, only the purely functional subset of Ruby has been
+implemented~\cite{Hut93}; in this section, we implement the full
+relational remainder.  Ruby is a relational language for describing
+hardware circuits.  The behaviour of a circuit is specified by a
+relational program which can then be transformed into an equivalent
+program amenable to implementation in hardware.  A circuit in Ruby is
+represented as a~\emph{binary relation} between simple data values.
+
+The data values on which Ruby circuits operate consist solely of
+integers, and both tuples and lists of integers.  A relation in Ruby
+can be given pictorially, corresponding directly to its interpretation
+as a circuit.  For example, the circuit associated with the
+relation~\literal{R} can be represented as the single node:
+\begin{center}
+  \circuit{55}{25}R
+\end{center}
+The convention regarding data flow in such a diagram is that domain
+values appear at the left and top sides of the node and range values
+appear at the bottom and right sides.  In addition, multiple wires to
+and from a node are read from left to right, and from bottom to top.
+Therefore, a relation~\literal{(a,b) S (c,d)}---taking tuples to
+tuples---may be represented by the circuit
+\begin{center}
+  \vskip1ex
+  \fullcircuit{55}{55}Sabcd
+  \vskip1ex
+\end{center}
+Since data flows from left to right in a circuit, we read our
+relational expressions from left to right, too.
+
+Ruby expressions are composed hierarchically from primitive relations
+and higher-order predicates that take relations to relations.  The
+primitive relations, defined in Figure~\ref{fig:1:primitives}, are
+used to construct and deconstruct the data values of a circuit.  (Of
+these relations, though, only~\literal{id},~\literal{outl},
+and~\literal{outr} are essentially primitive in the presence of
+relational intersection~\cite{BdM96}.)  These primitive relations
+provide us with the bare bones of the Ruby language whilst the real
+expressive power is obtained from higher-order predicates.  The most
+fundamental of these are sequential composition, parallel composition,
+and converse.  The sequential, forward composition of two
+relations~\literal{R} and~\literal{S} is given by
+\begin{prolog}
+(R $comp S) A C :- R A B, S B C.
+\end{prolog}
+% $
+The sequential composition of two circuits looks like this:
+\begin{center}
+  \vskip1ex
+  \circuit{40}{25}{R}\circuit{55}{25}{S}
+  \vskip1ex
+\end{center}
+The parallel composition of two relations~\literal{R} and~\literal{S}
+is expressed by
+\begin{prolog}
+(R $par S) (pair A C) (pair B D) :- R A B, S C D.
+\end{prolog}
+% $
+and simply places~\literal{R} above~\literal{S}.  Every
+relation~\literal{R} has a well-defined converse~\literal{conv R},
+given straightforwardly by
+\begin{prolog}
+conv R A B :- R B A.
+\end{prolog}
+Two commonly used higher-order predicates are simple shorthands, given
+by
+\begin{prolog}
+fst R A B :- (R $par id) A B.
+snd R A B :- (id $par R) A B.
+\end{prolog}
+
+\begin{boxfig}
+  \mbox{}
+  \begin{minipage}[t]{.5\textwidth}
+\begin{prolog}
+A $id A :- .
+(pair A B) $swap (pair B A) :- .
+(pair A B) $outl A :- .
+(pair A B) $outr B :- .
+\end{prolog}
+  \end{minipage}
+  \begin{minipage}[t]{.5\textwidth}
+\begin{prolog}
+A $fork (pair A A) :- .
+A $null nil :- .
+A $wrap (A:nil) :- .
+\end{prolog}
+  \end{minipage}
+\begin{prolog}
+app (pair nil Y) Y :- .
+app (pair (A:X) Y) (A:Z) :- app (pair X Y) Z.
+(pair A X) $apl Y :- app (pair (A:nil) X) Y.
+(pair X A) $apr Y :- app (pair X (A:nil)) Y.
+
+(pair (pair A B) C) $lsh (pair A (pair B C)) :- .
+(pair A (pair B C)) $rsh (pair (pair A B) C) :- .
+\end{prolog}
+  \caption{The implementation of the primitive Ruby relations.}
+  \label{fig:1:primitives}
+\end{boxfig}
+
+%$
+Since Ruby is a language for designing circuits, a plethora of
+predicates exist for combining circuit elements.  For two circuits,
+denoted respectively by the relations~\literal{R} and~\literal{S}, the
+predicate~\literal{beside} joins~\literal{R} and~\literal{S} together
+in the following fashion:
+\begin{prolog}
+(R $beside) S A B :- 
+      (rsh $comp ((fst R) $comp (lsh $comp ((snd S) $comp rsh)))) A B .
+\end{prolog}
+% $
+The beauty of Ruby is exemplified when we define the~\emph{dual} of
+existing predicates in terms of themselves, providing a convenient way
+to produce new circuits.  We can obtain the dual of any higher-order
+predicate by first taking the converse of all its arguments and then
+taking the converse of the entire expression.  For example, we can
+manufacture the predicate~\literal{below} in terms of its dual
+predicate~\literal{beside} by defining
+\begin{prolog}
+(R $below S) A B :- conv ((conv R) $beside (conv S)) A B.
+\end{prolog}
+Both~\literal{beside} and~\literal{below}, interpreted as circuits,
+are shown in Figure~\ref{fig:1:beside}.
+
+Using~\literal{beside}, we can create a new predicate~\literal{row}
+which forms a linear array, cascading the circuit~\literal{R} a number
+of times.  The predicate~\literal{row} takes strictly non-empty
+lists in its pair arguments and is defined as follows:
+\begin{prolog}
+row R A B :- ((snd (conv wrap)) $comp (R $comp (fst wrap))) A B.
+row R A B :- ((snd (conv apl)) $comp ((R $beside (row R)) $comp (fst apl)))
+                          A B.
+\end{prolog}
+% $
+Notice that~\literal{row} is defined as a disjunction.  The first
+clause succeeds only when the second component of the domain tuple is
+the singleton list.  The second clause fails in this case since its
+recursive call to~\literal{row} receives a domain pair argument whose
+second component is the empty list and such calls to~\literal{row}
+always fail.  An instance of~\literal{row} is shown below:
+\begin{center}
+  \begin{picture}(180,55)(0,0)
+    \fullcircuit{40}{55}R{}{}{}{}\fullcircuit{40}{55}R{}{}{}{}%
+    \fullcircuit{40}{55}R{}{}{}{}\fullcircuit{40}{55}R{}{}{}{}
+  \end{picture}
+\end{center}
+The predicate~\literal{col}, forming a vertical column of circuits, is
+defined in terms of its dual predicate~\literal{row} as
+\begin{prolog}
+col R A B :- conv (row (conv R)) A B.
+\end{prolog}
+
+\begin{boxfig}
+  \vskip4ex
+  \begin{center}
+    \shortstack{
+      \fullcircuit{40}{55}Rabc{}\fullcircuit{55}{55}S{}efg\\[30pt]
+     ~$(R~\$beside~S)~(a,(b,e))~((c,f),g)$}
+    \hskip50pt
+    \shortstack{
+      \fullcircuit{55}{40}Sef{}h\\
+      \fullcircuit{55}{40}Ra{}cd\\[30pt]
+     ~$(R~\$below~S)~((a,e),f)~(c,(d,h))$}
+  \end{center}
+  \caption{The circuits corresponding to~\literal{beside} and~\literal{below}.}
+  \label{fig:1:beside}
+\end{boxfig}
+
+Finally, the two predicates~\literal{rdl} and~\literal{rdr} relate
+tuples of values to single values and correspond to the circuit
+equivalent of ``reducing'' (or ``folding'') in functional programming.
+They are defined as
+\begin{prolog}
+rdl R A B :- ((row (R $comp (conv outr))) $comp outr) A B.
+rdr R A B :- ((col (R $comp (conv outl))) $comp outl) A B.
+\end{prolog}
+respectively. 
+
+An attractive aspect of using a compositional logic language to
+implement Ruby is the ease with which Ruby operators translate from
+abstract mathematics into a concrete program.  This exemplifies the
+declarative nature of our language.
+
+
+
+\subsubsection*{A simple sorting circuit in Ruby}
+\label{section:1:sorting}
+
+We now present a circuit for sorting an arbitrary, non-empty list of
+natural numbers using the selection sort algorithm.  Two alternative
+methods for describing the sorting circuit have been given in the
+past, one by~\cite{SJ87} and the other by~\cite{Hut92b} which has also
+been implemented.  We implement the former presentation here since it
+is more relational than the latter.
+
+The input to the circuit is a list of naturals and the output is the
+same list but sorted according to the relation~\literal{cmp}, defined
+shortly.  The sorting circuit for the relation~\literal{sort} is
+illustrated below.
+%in Figure~\ref{fig:1:sort}.
+%
+%\begin{boxfig}
+\begin{center}
+\shortstack[l]{%
+\bentwire\\
+\fullcircuit{40}{40}{cmp}{}{}{}{}\bentwire\\
+\fullcircuit{40}{40}{cmp}{}{}{}{}\fullcircuit{40}{40}{cmp}{}{}{}{}\bentwire\\
+\fullcircuit{40}{40}{cmp}{}{}{}{}\fullcircuit{40}{40}{cmp}{}{}{}{}\fullcircuit{40}{40}{cmp}{}{}{}{}\bentwire\\
+\fullcircuit{40}{40}{cmp}{}{}{}{}\fullcircuit{40}{40}{cmp}{}{}{}{}\fullcircuit{40}{40}{cmp}{}{}{}{}\fullcircuit{40}{40}{cmp}{}{}{}{}\bentwire}
+\end{center}
+%\caption{A circuit, corresponding to~$sort$, that performs selection sort.}
+%\label{fig:1:sort}
+%\end{boxfig}
+%
+The implementation of Ruby in our compositional programming language
+adopts a symbolic representation of natural numbers since the language
+lacks a primitive implementation of them.  The symbolic
+representation adopted is that of Peano natural numbers: zero is
+represented by~\literal{0}, one by~\literal{s 0}, two 
+by~\literal{s (s 0)}, and so on, although we will often abbreviate
+Peano naturals to actual numerals in the following.
+
+The implementations of the natural number comparison operators are
+given below
+%in Figure~\ref{fig:1:naturals} 
+where~\literal{leq} represents the numerical relation~$\leq$,
+\literal{geq} is~$\geq$, \literal{lt} is~$<$, and~\literal{gt} is~$>$.
+%\begin{boxfig}
+\begin{center}
+\mbox{}\hskip-\mathindent
+\begin{minipage}[t]{.5\textwidth}
+\begin{prolog}
+star R A B :- id A B.
+star R A B :- (R $comp (star R)) A B.
+
+succ A (s A) :- .
+\end{prolog}
+% $
+\end{minipage}
+\begin{minipage}[t]{.5\textwidth}
+\begin{prolog}
+leq A B :- star (conv succ) A B.
+geq A B :- conv leq A B.
+lt A B :- ((conv succ) $comp leq) A B.
+gt A B :- (succ $comp geq) A B.
+\end{prolog}
+\end{minipage}
+\end{center}
+%  \caption{Ruby combinators for comparing natural numbers.}
+%  \label{fig:1:naturals}
+%\end{boxfig}
+The~\literal{leq} relation is implemented in Ruby as the reflexive,
+transitive closure of the the converse of the successor
+relation~\literal{succ}.  The comparison operator~\literal{cmp} is
+defined in terms of the following relations~\literal{min}
+and~\literal{max} that return the minimum and
+maximum elements in a pair, respectively:\\
+\begin{minipage}[t]{.5\textwidth}
+\begin{prolog}
+min (pair A B) B :- leq A B.
+min (pair A B) A :- gt A B.
+\end{prolog}
+\end{minipage}
+\begin{minipage}[t]{.5\textwidth}
+\begin{prolog}
+max (pair A B) B :- geq A B.
+max (pair A B) A :- lt A B.
+\end{prolog}
+\end{minipage}
+\begin{prolog}
+cmp A B :- (fork $comp (min $par max)) A B.
+\end{prolog}
+A non-empty list of naturals is sorted using the following~\literal{sort}
+relation:
+\begin{prolog}
+sort A B :- ((conv wrap) $comp wrap) A B.
+sort A B :- ((conv (rdr (conv ((conv apr) $comp (col cmp))))) $comp 
+                                            ((snd (conv wrap)) $comp apr)) A B.
+\end{prolog}
+To the uninitiated, relational expressions can appear rather terse and
+the ability to execute such expressions is clearly a useful
+instruction tool.  For example, given the above program, we can query
+\begin{query}
+\label{query:1:sort}
+# :- sort (2:4:0:1:3:5:nil) B.
+\end{query}
+which produces the single answer~\literal{A=0:1:2:3:4:5:nil}.  The
+truly relational aspect of the programming language is illustrated by
+the following query in which the converse of~\literal{sort} is
+computed, producing every permutation of the sorted
+list~\literal{0:1:2:3:4:5:nil}:
+\begin{query}
+\label{query:1:convsort}
+# :- conv sort (0:1:2:3:4:5:nil) B.
+\end{query}
+Naturally there are more efficient ways of permuting a list of numbers
+but~(\ref{query:1:convsort}) serves as an exemplar of running a
+program backwards.
+
+
+\section{Summary}
+
+Programming in a compositional style results in concise programs,
+encourages reuse of code by identifying common patterns of recursion,
+and facilitates the development of formal results about programs.
+However, such a style of programming is, for the most part, alien to
+the logic programming community.  A compositional logic language
+inherits all the above benefits familiar from functional programming
+and is also enriched with the extra expressiveness obtained from
+nondeterminism, logic variables, and program converses.  As a result,
+a truly compositional logic language is able support the execution of
+declarative specifications.  This chapter proposed such a language and
+presented two substantial programming examples to illustrate the
+expressive benefits of a compositional style of logic programming.
+
+In the remainder of this thesis, we present several novel discoveries
+that realise faithfully this form of logic programming.  The first
+discovery is that a curried representation of terms in a language
+permits the higher-order features necessary to support
+compositionality, without the need for either extra-logical predicates
+or higher-order unification.  The second discovery is that fair
+SLD-resolution guarantees the termination of logic programs whenever
+any other resolution strategy would terminate.  The proof of this
+result is presented in this thesis.  Finally, two efficient versions
+of fair resolution are described and implemented in this thesis to
+overcome the poor efficiency of fair SLD-resolution.
+
+

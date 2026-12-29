@@ -1,0 +1,17 @@
+#!/bin/csh -f
+
+# `grind' takes a directory and a tex file, <file>.tex, and runs the 
+# lgrind preprocessor on it to produce a new file, <file>.lgrind.tex.
+
+set thesis=${HOME}/tex/OUCL/thesis
+set lgrind=${HOME}/packages/lgrind/lgrind
+
+set file=($2:r)   # remove the .tex extension
+unset noclobber
+cd $1 ; make ; cd $thesis
+rm -f $file.lgrind.tex
+$lgrind -a -e -lcaml -o $file.1.tex $file.tex
+sed 's/\\-\\\!\\>/\\(\\rightarrow\\)/g' $file.1.tex > $file.2.tex
+sed 's/\\<\\\!\\-/\\(\\leftarrow\\)/g'  $file.2.tex > $file.lgrind.tex
+rm -f $file.1.tex $file.2.tex
+echo Output written on $file.lgrind.tex

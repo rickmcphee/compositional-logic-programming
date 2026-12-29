@@ -1,0 +1,556 @@
+%% This file is a home style file for latex2e.
+
+% Check if in PDFLaTeX or ``normal''
+\newif\ifpdf
+\ifx\pdfoutput\undefined
+\pdffalse
+\else
+\pdfoutput=1
+\pdftrue
+\fi
+
+\usepackage{amsmath,amssymb,amscd,amsthm,amsopn}          %AMS-LaTeX
+\usepackage[nolineno]{lgrind}
+% Current lgrind.sty defaults differ from the version the thesis was set with.
+\def\CMfont{\rmfamily}
+\def\VRfont{\rmfamily\itshape}
+\def\LGfsize{\small}
+% The old version also left a space in front of inline code.
+\def\LGbegin{\ifLGinline$\hbox\else$$\vbox\fi\bgroup
+  \ifLGinline\space\fi\LGd@faulttrue}
+\usepackage{itmath}
+\usepackage[all]{xy}            % XY-Pic
+\usepackage{crest}
+\usepackage{worcrest}
+\usepackage{epsfig}
+\usepackage{my-book}
+% Page dimensions: A4 with a reduced text area.
+\setlength\paperwidth{210mm}
+\setlength\paperheight{297mm}
+\setlength\textwidth{422.50232pt}
+\setlength\textheight{595.80026pt}
+\setlength\oddsidemargin{15pt}
+\setlength\evensidemargin{15pt}
+\setlength\topmargin{-4pt}
+\setlength\marginparwidth{58pt}
+\usepackage{harvard}
+\ifpdf\usepackage[pdftex,
+a4paper,
+bookmarks=true,
+bookmarksnumbered=true,
+plainpages=false,
+colorlinks=false,
+pdftitle={Compositional Logic Programming},
+pdfauthor={Richard McPhee},
+pdfsubject={DPhil thesis}]{hyperref}
+\pdfadjustspacing=1                %%% force LaTeX-like character spacing
+\else\usepackage[
+a4paper,
+bookmarks=true,
+bookmarksnumbered=true,
+plainpages=false,
+colorlinks=false,
+pdftitle={Compositional Logic Programming},
+pdfauthor={Richard McPhee},
+pdfsubject={DPhil thesis},
+pdfkeywords={Logic Programming, Relational Programming,
+  Compositionality, Termination Analysis}]{hyperref}
+\fi
+
+% The following definition is used to correct the extra space taken by
+% the hyperref package if there are two theorem environments following
+% on another.
+\@ifpackageloaded{hyperref}
+{\gdef\hyperrefskipvspace{\vspace{-\bigskipamount}}}
+{\gdef\hyperrefskipvspace{}}
+
+\newtheoremstyle{slanted}% name
+  {\bigskipamount}   % Space above, empty = `usual value'
+  {\bigskipamount}   % Space below
+  {\slshape}         % Body font
+  {}            % Indent amount (empty = no indent, \parindent = para indent)
+  {\bfseries}   % Thm head font
+  {.}           % Punctuation after thm head
+  { }           % Space after thm head: " " = normal interword space;
+                %   \newline = linebreak
+  {}   % Thm head spec
+
+\newtheoremstyle{regular}% name
+  {\bigskipamount}    % Space above, empty = `usual value'
+  {\bigskipamount}    % Space below
+  {\rmfamily}   % Body font
+  {}            % Indent amount (empty = no indent, \parindent = para indent)
+  {\bfseries}   % Thm head font
+  {.}           % Punctuation after thm head
+  { }           % Space after thm head: " " = normal interword space;
+                %   \newline = linebreak
+  {}   % Thm head spec
+
+\renewcommand{\qedsymbol}{\ensuremath{\diamondsuit}}
+
+%%% Define several regular Theorem Styles, and workaround the
+%%% numbering bug with hyperref.
+\theoremstyle{regular}
+% myexample
+\newtheorem{myexample}{Example}
+\newenvironment{example}
+{\begin{myexample}}
+{\hfill\qed\end{myexample}}
+\numberwithin{myexample}{chapter}
+\let\theHmyexample\themyexample
+% mydefinition
+\newtheorem{mydefinition}{Definition}
+\newenvironment{definition}
+{\begin{mydefinition}}
+{\hfill\qed\end{mydefinition}}
+\numberwithin{mydefinition}{chapter}
+\let\theHmydefinition\themydefinition
+%%% Define several slanted Theorem Styles, and workaround the
+%%% numbering bug with hyperref.
+\theoremstyle{slanted}
+% theorem
+\newtheorem{theorem}{Theorem}
+\numberwithin{theorem}{chapter}
+\let\theHtheorem\thetheorem
+% lemma
+\newtheorem{lemma}{Lemma}
+\numberwithin{lemma}{chapter}
+\let\theHlemma\thelemma
+% corollary
+\newtheorem{corollary}{Corollary}
+\numberwithin{corollary}{chapter}
+\let\theHcorollary\thecorollary
+% proposition
+\newtheorem{proposition}{Proposition}
+\numberwithin{proposition}{chapter}
+\let\theHproposition\theproposition
+
+% Make ~ do a thin space in maths mode. We need to insert a space between a
+% function and its argument, because spaces aren't significant in maths mode.
+% Thus, you say "f~x".
+
+\let\twiddle=~
+\def\applicationspace{\;}
+\def~{\ifmmode \applicationspace \else \twiddle \fi}
+
+% Avoid orphans and widows words and lines
+\clubpenalty=9999
+\widowpenalty=9999 
+
+%Add a correction to an `f' in mathmode if necessary by the font.
+%\def\f{\ensuremath{\mskip-2mu f}}
+\def\f{f}
+\newcommand{\wok}[1]{\mbox{${#1}^{\circ}$}}     %For Relational Calculus
+% Narrowing Notation:
+% e \narrowsto sigma \cond e'
+
+\def\narrowsto{\Longrightarrow}
+\def\cond{\longrightarrow}
+
+\newcommand\literate{{\hskip-\mathindent\lefteqn{>}\hskip\mathindent}}
+\newcommand\alf{Alf}
+\newcommand\lprolog{$\lambda$Prolog}
+\newcommand\unifiers[1]{\ensuremath{U(#1)}}
+
+\newcommand{\TP}{\ensuremath{{\rm T\!}_P}}
+\newcommand{\TPP}{\ensuremath{{\rm T\!}_{P'}}}
+\newcommand{\lfp}{{\rm lfp}}
+
+\newcommand\compose{\ensuremath{\mathrel{\cdot}}}
+\newcommand\concat{\mathrel{\plus\!\!\!\plus}}
+\newcommand{\catsplit}[2]{\langle #1,#2\rangle}
+\newcommand{\IP}{\ensuremath{{\rm I}_P}}
+\renewcommand{\P}{\ensuremath{\mathbb P}}
+\renewcommand{\S}{\ensuremath{\mathbb S}}
+\newcommand{\C}{\ensuremath{\mathbb C}}
+\newcommand{\T}{\ensuremath{\mathbb T}}
+\newcommand{\X}{\ensuremath{\mathbb X}}
+\newcommand{\Term} [1]{\ensuremath{\T_\Omega(#1)}}
+\newcommand{\Pterm}[1]{\ensuremath{\T'_\Omega(#1)}}
+\newcommand{\Cterm}[1]{\ensuremath{\C_\Omega(#1)}}
+\newcommand{\Pow}{{\sf P}}
+\newcommand{\period}{.}
+\newcommand{\comp}{\mathrel{\raisebox{.2ex}{\mbox{\tiny$\circ$}}}}
+\newcommand{\choice}{\raisebox{-.4ex}{\framebox(3,10){}}}
+\newcommand{\subs}[2]{\ensuremath{(#1,#2)}}
+\newcommand{\der}[3]{\ensuremath{(#1,#2,#3)}} 
+\newcommand{\eps}{\mbox{$\in$}}
+\newcommand{\single}[2]{\ensuremath{#1\mapsto#2}}
+\newcommand{\sub}[2]{\ensuremath{\single#1#2}}
+
+\newcommand{\F}{\ensuremath{F}}
+
+\newcommand{\nil} {[\,]}
+\newcommand{\unit}{(\,)}
+\renewcommand{\emptyset}{\set{\,}}
+\newcommand{\emptyseq}{\langle~\rangle}
+\newcommand{\singleton}{\ensuremath{\eta}}
+\newcommand{\set}[1]{\ensuremath{\{#1\}}}
+\newcommand{\seq}[1]{\ensuremath{\langle#1\rangle}}
+\newcommand{\bnf}{\mathrel{::=}}
+
+\newcommand{\norm}[2]{\ensuremath{|\!|#2|\!|_{#1}}}
+\def\CSet{\ensuremath{\mathbb C}}
+\def\comprule#1{\ensuremath{#1_{\CSet}}}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% The procedure environment used for typesetting single, aligned equations.
+
+%% \eq is only used inside a subprogram environment which is only used 
+%% inside a procedure environment
+
+\def\eqn{\@ifnextchar({\@clause}{\@clause(\If)}}
+\def\@clause(#1)#2#3{&#2&&#1#3}
+\def\next#1{&{}&&\qquad#1}
+
+\def\subprogram{%
+  \hskip-\mathindent
+  \start@align\z@\st@rredtrue{2}}
+\def\endsubprogram{\endalign}
+
+\def\procedure{%
+  \def\_{\kern.06em\vbox{\hrule width0.3em}\mskip1mu}
+  \def\bar{\_\_}
+  \def\gets{\mathrel{{:}{=}}}
+  \def\`{\mbox{`}}
+  \def\'{\mbox{'}}
+  \def\lq{\mbox{``}}
+  \def\rq{\mbox{''}}
+  \def\jot{0pt}
+  \start@align\z@\st@rredtrue{2}
+}
+\def\endprocedure{\endalign}
+
+\def\predicate{\subprogram}
+\def\endpredicate{\endsubprogram}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% The program environment used for typesetting programs.  %%%%%%%%%%%%%%%%%%
+%%
+%% The `program' environment obeys spaces and lines.
+%% The `query'   environment obeys spaces, and is numbered.
+%% The `prolog'  environment obeys both spaces and lines.  The symbols
+%%   # and :- are active.
+
+\newcommand{\cd}[1]{\ensuremath{#1}}
+\newcommand{\kw}[1]{\text{\rm#1}}
+\newcommand{\fn}[1]{\text{\rm#1}}
+\newcommand{\cn}[1]{\text{\rm#1}}
+
+\newcommand{\If}{\ensuremath{\mathrel{{:}{-}}}}
+\newcommand{\fact}[1]{\eqn{#1}{.}}
+
+%% The `literal' and `literals' command for use in paragraph mode.
+{\catcode`\ =\active%
+\catcode`\$=\active%
+\gdef\literals{\begingroup\(\catcode`\ =\active\gdef {~}%
+\catcode`\$=\active\gdef${\hash}\doliterals}%
+\gdef\literal{\literals}%
+\gdef\doliterals#1{#1\)\endgroup}}
+
+\def\goal#1{\ensuremath{\#\If#1}}
+
+%% The `myprogram'  base environment:
+{ \catcode`\ =\active\catcode`\$=\active\catcode`\#=\active%
+  \gdef\myprogram{%
+    \catcode`\$=\active\gdef${\dollar}%
+    \catcode`\ =\active\gdef {\ }%
+    \catcode`\#=\active\gdef#{\hash}%
+    \def\jot{.25ex}\def\`{\mbox{`}}\def\'{\mbox{'}}%
+    \start@gather}}
+\def\endmyprogram{\endgather}
+
+%% The `query' environment:
+\def\query{\unskip\nopagebreak\myprogram{\st@rredfalse}}
+\def\endquery{\endmyprogram}
+
+%% The `prolog' environment:
+{ \catcode`\^^M =\active%
+  \gdef\prolog{% Compensate for the first newline
+    \unskip\nopagebreak%
+    \vskip-\normalbaselineskip\vskip-\normalbaselineskip%
+    \catcode`\^^M=\active\gdef^^M{\\}\myprogram\st@rredtrue}}
+\def\endprolog{\endmyprogram\vskip-\normalbaselineskip\noindent}
+
+%% The `program' environment:
+\def\program{\myprogram\st@rredtrue}
+\def\endprogram{\endmyprogram}
+
+%% The `query' environment (redefine gathered to flush left):
+%% The `split' environment is used to split a query over a line.
+\renewcommand{\gathered}[1][c]{%
+    \RIfM@\else
+        \nonmatherr@{\begin{gathered}}%
+    \fi
+    \null\,%
+    \ams@start@box{#1}\bgroup
+        \Let@ \chardef\dspbrk@context\@ne \restore@math@cr
+        \spread@equation
+        \ialign\bgroup
+            \strut@$\m@th\displaystyle##$\hfil
+            \crcr
+    \ams@return@opt@arg
+}
+
+\renewenvironment{split}{\begin{gathered}}{\end{gathered}}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% The `caml' environment for caml programs.  Uses package lgrind.
+
+\newenvironment{caml}{\begin{trivlist}\item[]\LGsize}{\end{trivlist}}
+
+\def\breakcode{\mbox{\hskip-.3333em}}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% The mapping and query pattern environments  %%%%%%%%%%%%%%%%%%%%%%%%%
+
+\def\node(#1)#2{\if#1b\bullet\else\circ\fi\raisebox{-1ex}[0ex][0ex]{\lefteqn{{}^{#2}}}}
+
+\def\qp{\lefteqn{[}\begin{gathered}}
+\def\endqp{\end{gathered}\lefteqn{]}}
+
+\def\mapping{\begin{gathered}}
+\def\endmapping{\end{gathered}}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% The boxfig environment to box a figure. %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\newcommand{\boxfigure}[1]{%
+  \begin{figure}
+    \framebox[\textwidth][c]{
+      \vbox{
+        \vskip1em
+        #1
+        \vskip1em
+        }}
+  \end{figure}
+}
+
+\def\boxfig{%
+  \begin{figure}
+  \rule{\textwidth}{.25mm}
+}
+\def\endboxfig{\rule{\textwidth}{.25mm}\end{figure}}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Define some font names so that xfig works properly with latex2e.
+
+\newcommand{\tenrm}{\rm}
+\newcommand{\twtyrm}{\rm}
+\newcommand{\twlrm}{\rm}
+\newcommand{\frtnrm}{\rm}
+\newcommand{\svtnrm}{\rm}
+
+% Redefine \em so it gives \sl instead of \it. We can now differentiate
+% between emphasised text and maths identifiers.
+
+\renewcommand{\em}{\ifdim \fontdimen \@ne \font >\z@ \rm \else \sl \fi}
+
+% The derivation environment
+
+\newenvironment{derivation}
+  {\begin{eqnarray*}
+  }
+  {\end{eqnarray*}
+  \global\@ignoretrue}
+\def\given#1{&&\begin{array}[t]{@{}l@{}}%
+                #1
+               \end{array} \\[.1cm]}
+\def\step{\@ifnextchar({\@step}{\@step(=)}}
+\def\@step(#1)[#2]#3{&#1& \begin{tabular}[t]{@{}l@{}}%
+                          \quad\{#2\}
+                          \end{tabular} \\[.1cm]
+                     &  & \begin{array}[t]{@{}l@{}}%
+                           #3  
+                          \end{array} \\[.1cm] }
+\def\step{\@ifnextchar({\@step}{\@step(=)}}
+\def\result{\@ifnextchar({\@result}{\@result(=)}}
+\def\@result(#1)[#2]#3{&#1& \begin{tabular}[t]{@{}l@{}}%
+                            \quad\{#2\}
+                            \end{tabular} \\[.1cm]
+                       &  & \begin{array}[t]{@{}l@{}}%
+                             #3  
+                            \end{array}  }
+
+
+% common hyphenation exceptions:
+
+\hyphenation{de-ter-mi-nism de-ter-mi-nistic non-de-ter-mi-nism}
+\hyphenation{analy-sis}
+\hyphenation{defi-ni-tion}
+\hyphenation{lit-era-ture}
+\hyphenation{cat-egory cat-egories cat-egorical}
+\hyphenation{tabu-lation}
+\hyphenation{equiv-al-ent equiv-al-ence}
+\hyphenation{necess-ary}
+\hyphenation{monic monics}
+\hyphenation{op-er-ation}
+\hyphenation{typi-cal}
+\hyphenation{sum-mar-izing sum-mary}
+
+
+% Now define the abbreviations we will use. We have
+%           =>     is an abbreviation for     \implies
+%           <=              "                 \le
+%           >=              "                 \ge
+%           ++              "                 \concat
+%           <=>             "                 \iff
+%           ->              "                 \rightarrow
+%           <-              "                 \leftarrow
+
+\mathchardef\equals=\mathcode`=
+\AtBeginDocument{\mathcode`=="8000}
+
+{\catcode`==\active \gdef={\futurelet\@next\@newequals}}
+\def\@newequals{\ifx>\@next \def\@next##1{\implies} 
+                      \else \def\@next{\equals} 
+                \fi 
+                \@next}
+
+\def\Relbar{\mathrel{=}} % \Relbar (in plain TeX) screwed up by making = active
+
+
+
+\mathchardef\lessthan=\mathcode`<
+\AtBeginDocument{\mathcode`<="8000}
+
+{\catcode`<=\active \gdef<{\futurelet\@next\@newlessthan}}
+\def\@newlessthan{\ifx=\@next \def\@next##1{\futurelet\@next\@newle} 
+                  \else \ifx<\@next \def\@next##1{\ll}
+                              \else \def\@next{\lessthan} 
+                        \fi
+                  \fi 
+                  \@next}
+
+{\catcode`<\active \gdef<{\futurelet\@next\@newlessthan}}
+\def\@newlessthan{\ifx-\@next \def\@next##1{\futurelet\@next\leftarrow} 
+                  \else \ifx<\@next \def\@next##1{\ll}
+                              \else \def\@next{\lessthan} 
+                        \fi
+                  \fi 
+                  \@next}
+
+\def\@newle{\ifx>\@next \def\@next##1{\iff}
+                  \else \def\@next{\le}
+            \fi
+            \@next}
+
+
+
+
+\mathchardef\greaterthan=\mathcode`>
+\AtBeginDocument{\mathcode`>="8000}
+
+{\catcode`>=\active \gdef>{\futurelet\@next\@newgreaterthan}}
+\def\@newgreaterthan{\ifx=\@next \def\@next##1{\ge} 
+                     \else \ifx>\@next \def\@next##1{\gg}
+                                 \else \def\@next{\greaterthan} 
+                           \fi
+                     \fi 
+                     \@next}
+
+
+\mathchardef\plus=\mathcode`+
+\AtBeginDocument{\mathcode`+="8000}
+
+{\catcode`+=\active \gdef+{\futurelet\@next\@newplus}}
+\def\@newplus{\ifx+\@next \def\@next##1{\concat} 
+                    \else \def\@next{\plus} 
+              \fi 
+              \@next}
+
+
+
+\mathchardef\minus=\mathcode`-
+\AtBeginDocument{\mathcode`-="8000}
+
+{\catcode`-=\active \gdef-{\futurelet\@next\@newminus}}
+\def\@newminus{\ifx>\@next \def\@next##1{\rightarrow} 
+                     \else \def\@next{\minus} 
+                \fi 
+                \@next}
+
+\mathchardef\colon=\mathcode`:
+\AtBeginDocument{\mathcode`:="8000}
+
+{\catcode`:=\active \gdef:{\futurelet\@next\@newcolon}}
+\def\@newcolon{\ifx-\@next \def\@next##1{\If} 
+                     \else \def\@next{\colon} 
+                \fi 
+                \@next}
+
+\mathchardef\hash=\mathcode`\#
+\AtBeginDocument{\mathcode`\#="8000}
+{\catcode`\#=\active\gdef#{\futurelet\@next\hash}}
+
+\mathchardef\dollar=\mathcode`\$
+\AtBeginDocument{\mathcode`\$="8000}
+{\catcode`\$=\active\gdef${\futurelet\@next\dollar}}
+
+
+% Drawing circuits for Ruby.
+
+\def\wirewidth{15}
+\def\circuitwidth{40}
+
+% The definition of a Ruby circuit
+% #1 is the length of the box:  55 is the full length, but we want 
+%    to change this to 40 when joining circuits together horizontally. 
+% #2 is the height of the box:  55 is the full height, but we want 
+%    to change this to 40 when joining circuits together vertically. 
+% #3 is the name of the circuit.
+
+\def\circuit#1#2#3{     
+\begin{picture}(#1,#2)(0,0)
+\put(0,12.5){\line(1,0){15}}
+\put(15,0){\framebox(25,25){$#3$}}
+\put(55,12.5){\line(-1,0){15}}
+\end{picture}}
+
+% A full circuit (four connections) with wire on top and bottom also.
+% #1 is the length of the box: 55 is the full length, but we want 
+%    to change this to 40 when joining circuits together horizontally.
+% #2 is the height of the box: 55 is the full height, but we want 
+%    to change this to 40 when joining circuits together vertically.
+% #3 is the name of the circuit and #4-7 are the names of the wires
+%    4=left, 5=top, 6=bottom, 7=right.
+
+\def\fullcircuit#1#2#3#4#5#6#7{
+\begin{picture}(#1,#2)(0,0)
+\put(15,15){\framebox(25,25){$#3$}}
+\put(0,27.5){\line(1,0){14.8}}\put(-9,25){$#4$}
+\put(27.5,55){\line(0,-1){14.8}}\put(24,60){$#5$}
+\put(27.5,0){\line(0,1){15}}\put(24,-10){$#6$}
+\put(55,27.5){\line(-1,0){15}}\put(59,25){$#7$}
+\end{picture}}
+
+\def\rdrcircuit#1#2#3#4{
+\begin{picture}(#1,#2)(0,0)
+\put(15,15){\framebox(25,25){$#3$}}
+\put(0,27.5){\line(1,0){14.8}}\put(-9,25){} %left wire
+#4
+\end{picture}}
+
+% A circuit to do a reverse.
+\def\revcircuit#1#2#3#4{
+\begin{picture}(#1,#2)(0,0)
+\put(15,15){\framebox(25,25){}}
+\put(0,27.5){\line(1,0){#3}}\put(-9,25){} %left wire
+#4
+\end{picture}}
+% A wire to take the place of a circuit.  Argument is its length.
+
+\def\wire#1{
+\begin{picture}(#1,25)(0,0)     
+\put(0,12.5){\line(1,0){#1}}
+\end{picture}}
+
+\def\bentwire{
+\begin{picture}(40,40)(0,0)     
+\put(0,27.5){\line(1,0){27.5}}
+\put(27.5,0){\line(0,1){27.5}}
+\end{picture}}

@@ -1,0 +1,340 @@
+
+\chapter{Implementing fair SLD-resolution}
+\label{app:A}
+%@+
+In this appendix, we present the implementation of a simple logic
+programming interpreter that uses fair SLD-resolution, as described in
+Section~\ref{section:3:fairSLD}.  This implementation serves as a
+precursor to the two interpreters developed in the subsequent
+appendices.  The language used for all implementations in these
+appendices is Caml-light and we assume considerable familiarity with
+it in what follows.  The main reasons for selecting Caml-light as the
+implementation language are that it comes equipped with extensive
+libraries that prove useful for interpeter writing, and it is
+sufficiently high-level enough to permit algorithms to be implemented
+without regard for low-level details.
+
+The actual program code is presented for each interpreter in an effort
+to formalise the important algorithms and to provide a platform from
+which more efficient versions may be launched.  The programs presented
+are primarily meant to be understood rather than executed and,
+consequently, many optimisations in both data representation and
+algorithms could be made to these programs.  The implementation in
+this appendix commences with the introduction of terms and
+substitutions, followed by the unification algorithm.  Each of these
+elements will be used pervasively in the later interpreters.
+
+
+
+\section{Terms}
+
+The first departure from traditional logic programming is the adoption
+of a curried form of terms, suggested in
+Definition~\ref{def:3:terms:curried}.  We allow variables to appear as
+the head of terms, in addition to constants, which allows us to
+dispense with the use of meta-level predicates to deal with calls to
+instantiated higher-order variables. The definition of terms in
+Caml-light is as follows:
+%[
+type term = 
+    Const of string
+  | Var of string
+  | App of term * term ;;
+%]
+Pleasingly, the change to a curried term syntax facilitates most of
+the desired higher-order programming constructs without complicating
+the details of unification and resolution.  
+
+
+
+\section{Substitutions}
+
+Substitutions can be implemented directly from their abstract
+representation given in Definition~\ref{def:2:subs}, i.e., a
+substitution is a function mapping a variable to a term:
+%[
+type substitution == string -> term ;;
+%]
+However, the alternative representation of a singleton
+substitution~$\set{\single Xt}$---mapping the variable~$X$ to the
+term~$t$ and all other variables to themselves---as an association
+pair of type@string * term@ will prove useful in the unification
+algorithm, presented in the next section.  We construct the elementary
+substitution~$\set{\single Xt}$ from the association pair~$(X,t)$
+using the function@single : string * term -> substitution@ as follows.
+%[
+let single (x,t) y = if x = y then t else Var y ;;
+%]
+The identity substitution~$\iota$, presented in
+Section~\ref{section:2:terms}, maps all variables to themselves
+and is implemented by the function@idsub : substitution@ as follows:
+%[
+let idsub = Var ;;
+%]
+So each (string) argument to@idsub@ is wrapped up with the
+constructor@Var@ to form a variable term.
+
+For a given substitution~$\phi$, we implement the `apply'
+operator~$[\phi]$, of Definition~\ref{def:2:apply}, 
+via the function@apply : substitution -> term -> term@ by case
+analysis on the structure of terms:
+%[
+let rec apply phi = function
+    Const c -> Const c
+  | Var x -> phi x
+  | App (f,g) -> App (apply phi f, apply phi g) ;;
+%]
+We deviate slightly from Definition~\ref{def:2:apply} since terms are
+curried: to determine the instance of an application of terms, we
+recursively apply the substitution over both subterms.
+
+We use@compose : substitution -> substitution -> substitution@ to
+implement the composition of two substitutions and its definition
+follows directly from Definition~\ref{def:2:apply}.
+%[
+let compose phi sigma x = apply phi (sigma x) ;;
+%]
+The abstract representation of a substitution as a function allows for
+a natural translation from specification to implementation.
+
+The 
+function@add : string * term -> substitution -> substitution@
+augments a substitution with a new binding for a variable:
+%[
+let add (x,t) = compose (single (x,t)) ;; 
+%]
+Substitutions are constructed from the composition of many singleton
+substitutions and, therefore, the application of a substitution over a
+term can become an inefficient operation.  Indeed, this representation
+of substitutions is undesirable other than for illustrative purposes.
+Nevertheless, we find the case for clarity of algorithms more
+convincing than for speed of execution.
+
+
+
+\section{Unification}
+
+The process of unifying two terms results in a substitution, called
+the most general unifier, if the terms are unifiable.  In the case
+where the terms are not unifiable, we must indicate failure of their
+unification in some way.  In terms of the Caml-light implementation,
+we raise the exception
+%[
+exception No_unifier ;;
+%]
+to signal the lack of a unifier for two terms.
+
+Such a case arises when a variable is unified with a term in which it
+is itself contained.  The so-called `occurs check' identifies whether
+a particular variable is contained in some term and is implemented by
+the function@occurs : string -> term -> bool@ using recursion over the
+structure of terms:
+%[
+let rec occurs x = function
+    Const c -> false
+  | Var y -> x = y
+  | App (f,g) -> occurs x f || occurs x g ;;  
+%]
+Historically, most logic programming languages exclude the occurs
+check from the unification algorithm which may, in certain cases,
+introduce unsound proofs of programs in favour of their efficient
+execution.  As always, we base our implementation decisions on
+theoretical rather than practical considerations and include the
+occurs check in the unification algorithm below.
+
+We follow the abstract algorithm of Figure~\ref{fig:2:unify} to unify
+two terms, representing sets as lists in Caml-light.  We make frequent
+use of the 
+function@map_single : string * term ->@
+\breakcode@(term * term) list -> (term * term) list@
+to apply a singleton substitution, represented as an association pair,
+over each pair of terms in the list we are unifying.
+%[
+let map_single (x,t) =
+  let phi = single (x,t) in
+  map (fun (u,v) -> (apply phi u, apply phi v)) ;;
+%]
+The function@unify : term -> term -> substitution@---whose
+implementation is shown in
+Figure~\ref{fig:3:program:unify}---returns the most general unifier
+of the two terms, if it exists, otherwise the exception@No_unifier@
+is raised.  We begin by creating the singleton list comprising the
+paired terms we wish to unify and follow the algorithm of
+Figure~\ref{fig:2:unify} almost identically.  The main difference is
+that compound terms are replaced by the application of two terms; the
+unification of two such terms proceeds by unifying the corresponding
+components of the two applications.
+
+
+
+\section{Fair SLD-resolution}
+
+The proof of a goal proceeds by constructing an SLD-tree, searching it
+for refutations.  A goal, in Caml-light, is a list of terms
+%[
+type goal == term list ;;
+%]
+and a refutation is an empty list, corresponding to the empty
+goal~\goal{}.  A program clause is a pair whose first component is 
+the head of the clause, i.e., a term, and the second is the body of
+the clause, i.e., a goal.  The type of a clause is as follows:
+%[
+type clause == term * goal ;;
+%]
+The 
+function@clauses : term -> clause list@, whose definition we omit,
+takes a term and returns the appropriate list of clauses for the
+predicate of the term.
+
+\begin{boxfig}
+%[
+let unify u v =
+  let ps = ref [ (u,v) ] and p = ref (u,v) and phi = ref idsub in 
+  while !ps <> [] do
+    p := hd !ps; ps := tl !ps;
+    match !p with
+      (Const a, Const b) -> 
+        if a <> b then raise No_unifier
+    | (App (f,g), App (h,k)) -> 
+        ps := (f,h) :: (g,k) :: !ps
+    | (Var x, Var y) -> 
+        if x <> y then begin
+          ps := map_single (x,Var y) !ps; phi := add (x,Var y) !phi 
+        end
+    | (Var x, t) -> 
+        if not occurs x t then begin
+          ps := map_single (x,t) !ps; phi := add (x,t) !phi
+        end else raise No_unifier
+    | (t, Var x) -> 
+        ps := (Var x, t) :: !ps
+    | _ -> raise No_unifier
+  done;
+  !phi ;;
+%]
+\caption{The implementation of the function~$unify$.}
+\label{fig:3:program:unify}
+\end{boxfig}
+
+As discussed in Section~\ref{section:2:SLD}, we have a choice of how
+to construct the SLD-tree for a goal: the computation rule may select
+any literal from a goal and the search strategy may use any program
+clause to resolve with the selected literal.  According to
+Definition~\ref{def:2:SLD}, a resolution step involves matching the
+selected literal with a variant of a program clause.  By variant, we
+mean that the logic variables contained in the clause must be distinct
+from all others in the SLD-tree.  The 
+function@fresh : clause -> clause@ performs this operation by
+canonically renaming all variables in a program clause:
+%[
+let fresh (l,ls) = 
+  let freshen = apply (fun x -> Var (x ^ string_of_int !count)) in
+  incr count;  (freshen l, map freshen ls) ;;
+%]
+The global variable@count : int ref@ generates a unique integer that
+is concatenated to the end of each variable and so ensures that each
+clause contains unique variable names.   
+
+The choice of search strategy dictates which parts of the SLD-tree are
+constructed first and, hence, schedules the nodes in the tree that are
+pending resolution.  A depth-first search strategy can record the
+current state of an SLD-tree by maintaining only one node for each
+level in the tree.  In fact, depth-first search can be organised
+simply using a stack of nodes where the head of the stack is the
+current, unexplored node in the SLD-tree.  Recall from
+Definition~\ref{def:2:SLDtrees} that a node in the SLD-tree is labelled
+with a goal, and followed by a number of branches to child
+nodes, where each branch is obtained by resolving the selected literal
+of the goal with an appropriate program clause and labelled with the
+substitution of the resolution.
+
+Therefore, the current state of a node can be captured sufficiently
+from the current goal, the clauses remaining to be resolved with the
+selected literal, and the answer substitution of the derivation.  We
+arrive at the following type definition for a node in an SLD-tree:
+%[
+type SLD_node == goal * substitution * int
+%]
+The data type invariant for a node is that a node@([], theta, i)@ is a
+refutation with answer substitution@theta@ whilst for a 
+node@(l :: ls, theta, i)@,@l@ is the selected literal and~$i\geq0$ is
+the number of program clauses already resolved against@l@ in the
+resolution.  Furthermore, if~$cls=clauses~l$ and~$i<list\_length~cls$,
+then the clause~$nth\_list~i~cls$ is used next for resolution with~$l$.
+
+We utilise the Caml-light library module@stack@ and define an SLD-tree
+as
+%[
+type SLD_tree == SLD_node stack__t ;;
+%]
+We construct an SLD-tree from a goal using@mk_SLD_tree : goal -> SLD_tree@:
+%[
+let mk_SLD_tree gs = 
+  let tree = stack__new () in stack__push (gs,idsub,0) tree;  tree ;;
+%]
+The abstraction functions for an SLD-tree are defined simply from the
+standard stack operators:
+%[
+let complete = stack__empty
+and current = stack__pop
+and sprout = stack__push
+and replace = stack__push ;;
+%]
+The function@sprout : SLD_node -> SLD_tree -> unit@ is used to schedule
+a child node in the SLD-tree.  On the other hand, the 
+function@replace : SLD_node -> SLD_tree -> unit@ is used to position a
+node at the current location of the SLD-tree such that, for a node@N@ and a
+tree@T@, immediately after the operation@replace N T@, then@N = current T@.  
+The provision of these functions aids the implementation of
+alternative search strategies by allowing nodes to be scheduled in
+different ways.  For example, we could implement breadth-first search
+using the Caml-light@queue@ library as follows:
+%[
+let mk_SLD_tree gs = 
+  let tree = queue__new () in queue__add (gs,idsub,0) tree;  tree ;;
+
+let complete = queue__empty
+and current = queue__take
+and sprout = queue__add
+and replace = queue__addhead ;;
+%]
+where@queue__addhead@ adds an item to the head of a queue
+rather than to the tail.  
+
+Abstracting over the type of an SLD-tree allows us to change search
+strategy without altering the code for the resolution
+function@resolve : goal -> unit@.  The goal supplied to@resolve@ is
+executed by repeatedly sprouting its SLD-tree by performing resolution
+steps at the current node.  If a refutation is discovered,
+the corresponding answer substitution is printed by the 
+function@report_solution : substitution -> unit@.  The definition
+of@resolve@ is presented below. 
+%[
+let resolve gs' =
+  let tree = mk_SLD_tree gs' in
+  while not complete tree do
+    let (gs,theta,i) = current tree in
+    match gs with
+      [] -> report_solution theta 
+    | l :: ls -> 
+        let cls = clauses l in
+        if i < list_length cls then
+          let (l',ls') = fresh (nth_list i cls) in
+          replace (goal, theta, i+1) tree;
+          try 
+            let phi = unify l l' in
+            sprout (map (apply phi) (ls @ ls'), compose phi theta, 0) tree
+          with No_unifier -> ()
+  done ;;
+%]
+The computation rule can be altered by ammending the expression
+%(
+ls @ ls'
+%)
+~in the body of@resolve@.  Currently, new subgoals are introduced at
+the end of the pending goal, thus implementing a fair computation
+rule.  Alternatively, the expression
+%(
+ls' @ ls
+%)
+~implements a stack of subgoals and, therefore, mimics the
+left-to-right computation rule of Prolog.

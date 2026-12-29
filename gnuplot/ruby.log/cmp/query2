@@ -1,0 +1,7 @@
+cmp  (pair 0 50) Y .
+
+cmp  (pair 0 100) Y .
+
+cmp  (pair 0 150) Y .
+
+cmp  (pair 0 200) Y .

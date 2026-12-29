@@ -1,0 +1,1939 @@
+\chapter{Prioritised Fair SLD-Resolution}
+\label{chapter:5}
+
+%Fair OLDT-resolution was introduced in the previous chapter to
+%eliminate the redundant subcomputations experienced during the fair
+%SLD-resolution of compositional programs.  However, unlike fair
+%SLD-resolution, fair OLDT-resolution is incomplete with respect to
+%finite failure.  Furthermore, fair OLDT-resolution can itself suffer
+%from adverse efficiency behaviour caused by the development of
+%OLD-trees, under obligation to the fairness condition, that do not
+%meaningfully contribute to the computation.
+
+Fair OLDT-resolution was introduced in the previous chapter to
+eliminate the redundant subcomputations that caused fair
+SLD-resolution to execute compositional programs inefficiently.
+However, unlike fair SLD-resolution, we saw that fair OLDT-resolution
+is incomplete with respect to finite failure.  Furthermore, fair
+OLDT-resolution can itself suffer from adverse efficiency behaviour
+since, owing to its fairness condition, it is obliged to develop
+OLD-trees that do not meaningfully contribute to the computation of a
+query.
+
+In this chapter, we address these two issues by formulating a novel
+resolution strategy, termed~\emph{prioritised fair SLD-resolution} (or
+\emph{prioritised resolution} in short), which prioritises the
+selection of literals in a goal according to whether their computation
+is known to terminate.  Prioritised resolution reinstates the
+desirable termination property of fair SLD-resolution---the fair
+SLD-resolution of a query is guaranteed to terminate whenever any
+other SLD-resolution strategy terminates for it also---yet
+simultaneously enhances its efficiency behaviour.  We begin by
+defining a new computation rule, followed by a new algorithm which
+automatically generates a call set for the prioritised resolution of a
+program.
+
+A crucial component of this algorithm is a termination test that
+detects termination of queries to logic programs.  We review an
+existing termination test~\cite{LS97} and present a slight
+modification to it to determine termination of programs with respect
+to the new computation rule of prioritised resolution, rather than the
+left-to-right one.  Furthermore, we describe an extension to the test
+to allow higher-order predicates to appear in programs, which were
+ignored in the original presentation.  Although termination analysis
+has recently been used to verify the correctness of logic
+programs~\cite{SSS97}, its application in this chapter to improve the
+efficiency of SLD-resolution is new.
+
+
+\section{Introduction}
+
+Recall from Section~\ref{section:3:SLDF} that one problem with
+SLDF-resolution (SLD-resolution with Floundering) is that the method
+of automatically determining its call set is heuristic in nature.  In
+many cases, the computed call set is a poor approximation of those
+subgoals that have finite SLDF-trees.  Worse still, the computed set
+is often `unsafe', i.e., an SLDF-resolution using an unsafe call set
+may terminate for some goal but may loop infinitely for an
+instantiation of it.  The primary cause of such behaviour is the
+incremental nature of coroutining in the sense that, once a resolution
+step is performed, the computation rule is free to select any new
+callable literal in the resolvent.  As a result, it is difficult to
+predict whether a query will execute efficiently and certainly whether
+it will terminate.
+
+We can overcome these limitations by generalising the coroutining
+computation rule of Definition~\ref{def:3:comprule} to a new one that
+selects a literal in a goal only if its SLD-tree, as opposed to its
+SLDF-tree, is finite with respect to the computation rule.  Then,
+since the resolution of the selected literal will terminate, it may be
+resolved away completely before considering any other subgoal in the
+goal.  Essentially, the only difference between the new computation
+rule and the one in Definition~\ref{def:3:comprule} is the
+representation of the call set.
+
+Of course, the main difficulty in describing such a computation rule
+rests in the determination of whether a given literal terminates:
+since definite clause logic is Turing complete, and the Halting
+Problem is undecidable, determining whether the proof of a literal
+terminates is also undecidable.  However, in logic programs, the only
+cause of non-termination is infinite recursion and, for this special
+case, it is possible to detect termination automatically for a large,
+but so far uncharacterised, class of
+programs~\cite{LS97,CT97,P91,S91}.
+
+The most important task in prioritised resolution is to describe an
+algorithm that automatically determines a safe call set for a program.
+The actual representation of a callable literal is guided by the
+representation of a literal during termination analysis since the call
+set will comprise precisely such literals.  Termination analysis
+requires a comprehensive examination of the shape of a literal's
+arguments since it strives to determine termination for all literals
+whose arguments share the same structural patterns.  In particular,
+the proof of termination for a literal~$A$ extends to~\emph{all} those
+literals that share the same canonical structure as~$A$, irrespective
+of their actual form.  An abstraction function, called a~\emph{norm},
+has been used in termination analyses to determine whether or not two
+terms share the same canonical structure.  The following section
+reviews the notion of a norm and paves the way towards the
+representation of the call set or prioritised resolution, introduced
+in Section~\ref{section:5:callable}.
+
+
+\section{Symbolic norms and norm functions}
+\label{section:5:norms}
+
+In order to uncover a suitable representation for members of the call
+set in prioritised resolution, we must examine the way in which
+termination is shown for a literal.  Termination
+analysis~\cite{LS97,CT97,P91,S91} has been formulated for classes of
+literals that share the same canonical structure, with respect to a
+measure called a~\emph{norm}~\cite{Der82}.  As detailed in this
+section, norms provide an account of the essential characteristics of
+a term's structure.  Consequently, norms can be used to determine
+whether an actual literal shares the same essential structure as
+another.  Moreover, norms provide an indication of the relative size
+of terms with the same canonical structure and, as shown later, can be
+compared using a well-founded order.
+
+Existing termination analyses attempt to show that every derivation in
+an SLD-resolution is finite.  This is invariably achieved by ensuring
+that the size of at least one of a literal's arguments, with respect
+to some norm, strictly decreases at each recursive call in a
+derivation towards a terminating condition which is ensured by the
+well-founded order on norms.  The rigorous formulation of such a
+termination test is the topic of Section~\ref{section:5:ta} which
+culminates in Theorem~\ref{theorem:5:ta}~\cite{S91}.  The theorem
+provides a necessary and sufficient condition under which logic
+programs may be shown to terminate.  Below, we review the standard
+definitions of symbolic norms and norm functions~\cite{LS97} which are
+used pervasively in this chapter.
+
+\begin{definition}[Symbolic norms]
+  A~\emph{symbolic norm} is a linear integer expression of the
+  form~$a_0+a_1X_1+\dots+a_nX_n$, where~$n\geq0$ and, for~$0\leq i\leq
+  n$, each~$a_i$ is an integer and each~$X_i$ is a distinct variable.
+\end{definition}
+\hyperrefskipvspace
+\begin{definition}[Norm functions]
+  \label{def:5:norms}
+  Let~\literal{T} be a term.  A~\emph{norm function}~\norm{}{\_}, or
+  just a~\emph{norm}, maps terms to symbolic norms and is defined as:
+  \begin{equation*}
+    \norm{}{T}=
+    \begin{cases}
+      T, &\text{if \literal{T} is a variable}\\
+      n + \sum^k_{i=1}m_i\times\norm{}{T_i}, &\text{if $T=f~T_1\dots
+      T_k$, for~$k\geq0$}
+    \end{cases}
+  \end{equation*}
+  where~$f$ is a constructor and, for~$0\leq i\leq k$, $T_i$~are
+  terms, and~$n$ and $m_i$ are non-negative integers that depend only
+  on~$f$.
+\end{definition}
+
+The following example defines the term-size norm which is occurs
+frequently in termination analysis~\cite{LS97,P91}.
+
+\begin{example}[Term-size norm]
+  \label{ex:5:termsize}
+  The \emph{term-size} norm is obtained from
+  Definition~\ref{def:5:norms} by setting~$n$ to be the arity of the
+  constructor~$f$, and each~$m_i$ to be~1, as shown below:
+   \begin{equation*}
+    \norm{}{T}=
+    \begin{cases}
+      T, &\text{if \literal{T} is a variable}\\
+      n + \sum^n_{i=1}\norm{}{T_i}, &\text{if $T=f~T_1\dots T_n$}
+    \end{cases}
+  \end{equation*}
+  The term-size norm of a term is an integer if only if the term is
+  ground.
+\end{example}
+
+The constants~$n$ and each~$m_i$ in Definition~\ref{def:5:norms} lend
+generality to the construction of symbolic norms.  However, we have
+found that taking $n=0$ for constructors of arity~0, and~$n=1$
+otherwise, and each~$m_i=1$, gives the same termination results in
+practice as using any other values.  Indeed, these findings have been
+recently corroborated by another implementation of termination
+analysis~\cite{SSS97}.
+
+The symbolic norm of a term essentially provides an abstract
+interpretation of its structure in a canonical way.  In particular,
+symbolic norms can be used to determine whether one term exhibits a
+comparable form to another term.  The significance of this is that
+termination analysis is able to prove termination for entire classes
+of literals, in particular those whose arguments share the same
+canonical structure as determined by some norm.  So, given some norm,
+two terms have the same essential structure if they are
+both~\emph{instantiated enough} with respect to that norm;  the
+definition is due to~\cite{LS97} and is repeated below.
+
+\begin{definition}[Instantiated enough]
+  \label{def:5:ie}
+  A term~\literal{T} is \emph{instantiated enough} with respect to
+  some norm~$\norm{}{\_}$ if its symbolic norm, $\norm{}{T}$, is an
+  integer.
+\end{definition}
+
+The above notion of a term being instantiated enough takes into
+account the fact that variables may occur in it.  This is important
+since, during a resolution, a variable in a term may become
+instantiated to any other term and, therefore, markedly affect the
+overall structure of the term that it appears in.  However, depending
+on the norm used to describe the canonical structure of terms,
+variables in certain positions in a term may or may not be considered
+significant.  The most important fact regarding a term being
+instantiated enough with respect to some norm is that its symbolic
+norm is invariant under substitution.  In other words, for a term~$T$
+that is instantiated enough (with respect to some norm) and for any
+substitution~$\phi$, it is the case that~$\norm{}{T}=
+\norm{}{T[\phi]}$.  As demonstrated later, it is precisely this
+property that allows the call set of prioritised resolution to be
+safe.  The following example defines the commonly used list-size norm
+and serves to demonstrate how the choice of norm affects whether a
+term is instantiated enough or not.
+
+\begin{example}[List-size norm]
+  \label{ex:5:listsize}
+  The \emph{list-size} norm is defined as:
+   \begin{equation*}
+    \norm{}{T}=
+    \begin{cases}
+      T, &\text{if \literal{T} is a variable}\\
+      0, &\text{if $T=nil$}\\
+      1 + \norm{}{X}, &\text{if $T=A:X$}
+    \end{cases}
+  \end{equation*}
+  The importance of the list-size norm is that any~\emph{finite} list
+  is instantiated enough, irrespective of whether its elements are
+  instantiated or not.  For example, both~\literal{a:b:c:nil}
+  and~\literal{A:B:C:nil} are instantiated enough, with symbolic
+  norm~3, using the list-size norm but only the former list is
+  instantiated enough, with symbolic norm~6, using the term-size norm.
+\end{example}
+
+
+
+\section{Instantiation patterns}
+\label{section:5:callable}
+
+The previous section reviewed norms as functions taking terms to
+symbolic norms and explained how norms can be used to determine
+whether two terms have a comparable canonical structure: if two terms
+are instantiated enough with respect to some norm then they share the
+same essential form.  In this section, we review the notion of
+an~\emph{instantiation pattern} which is an abstraction of a literal
+that indicates whether or not its arguments are instantiated enough
+with respect to a norm.  Critically, the proof of termination of a
+literal can be performed on its instantiation pattern rather than on
+its actual form.  Therefore, the result of termination analysis for an
+instantiation pattern extends to~\emph{all} those actual literals
+which share that instantiation pattern.
+
+The definitions of instantiation patterns and the abstraction function
+that transforms a literal into its instantiation pattern, with respect
+to some norm, are given by~\cite{LS97} and are repeated below.
+
+\begin{definition}[Instantiation patterns]
+  \label{def:5:ips}
+  Let~$P$ be a program and~$p$ be a predicate in~$P$ with arity~$n$,
+  for~$n\geq0$.  Furthermore, let~\literal{ie} and~\literal{nie} be
+  special terms that may not occur in~$P$.  An~\emph{instantiation
+    pattern} for~$p$ is a literal of the form~$p~T_1~\dots~T_n$ where,
+  for each~$1\leq i\leq n$, the term~$T_i$ is either~\literal{ie}
+  or~\literal{nie}.
+\end{definition}
+
+The special terms~\literal{ie} and~\literal{nie} in an instantiation
+pattern are used to represent arguments that are respectively
+instantiated enough or not instantiated enough, for some given norm.
+The abstraction function~$\alpha$, taking literals to their
+instantiation patterns with respect to some norm, is defined next.
+
+\begin{definition}
+  \label{def:5:alpha}
+  Let~$A$ be a literal and~$\norm{}{\_}$ a norm.  The abstraction
+  function~$\alpha$, taking literals to instantiation patterns, is
+  defined as follows:
+  \begin{equation*}
+    \alpha(A)=
+    \begin{cases}
+      p~\alpha(T_1)~\dots~\alpha(T_n), &\text{if $A=p~T_1~\dots~T_n$
+      where $p$ is a predicate symbol}\\
+      ie,  &\text{if $A$ is a term instantiated enough w.r.t.~$\norm{}{\_}$}\\ 
+      nie, &\text{otherwise}
+    \end{cases}
+  \end{equation*}
+  where~$T_1,\dots,T_n$ are terms, for~$n\geq0$.  
+\end{definition}
+\hyperrefskipvspace
+\begin{example}
+  Consider calculating $\alpha(append~X~(A:nil)~Y)$ with respect to
+  the list-size norm.  We proceed by applying the first equation of
+  Definition~\ref{def:5:alpha} to produce the new
+  literal~$append~\alpha(X)~\alpha(A:nil)~\alpha(Y)$.  The first and
+  third subexpressions in this term evaluate to~$nie$ via the third
+  equation of Definition~\ref{def:5:alpha} since a variable is always
+  not instantiated enough with respect to the list-size norm.
+  However, the term~$A:nil$ is instantiated enough with respect to the
+  list-size norm and, therefore, $\alpha(A:nil)$ evaluates to~$ie$.
+  Hence we have that $\alpha(append~X~(A:nil)~Y)=append~nie~ie~nie$.
+  
+  Alternatively, let us compute $\alpha(append~X~(A:nil)~Y)$ with
+  respect to the term-size norm.  The application of the first
+  equation of Definition~\ref{def:5:alpha} results once more in the
+  literal~$append~\alpha(X)~\alpha(A:nil)~\alpha(Y)$ and, again, the
+  first and third subexpressions are not instantiated enough, this
+  time with respect to the term-size norm.  Furthermore, the
+  term~$A:nil$ is not instantiated enough with respect to the
+  term-size norm which means that~$\alpha(A:nil)=nie$.  Therefore, we
+  have that~$\alpha(append~X~(A:nil)~Y)=append~nie~nie~nie$ for the
+  term-size norm.
+\end{example}
+
+One last useful concept is the notion of one instantiation pattern
+subsuming another.  Essentially, one instantiation pattern subsumes
+another if the former has at least the same structure as the latter,
+and the definition, due to~\cite{LS97}, is as follows.
+
+\begin{definition}[Subsuming instantiation patterns]
+  \label{def:5:subsume}
+  Let~$p$ be a predicate, and~$A$ and~$B$ be instantiation patterns
+  for~$p$.  Then~$A$~\emph{subsumes}~$B$ if, for every argument
+  position in~$B$ that is~$ie$, the corresponding argument position
+  in~$A$ is also.
+\end{definition}
+
+As formalised in the following section, the call set in prioritised
+fair SLD-resolution is a set of instantiation patterns, and a literal
+in a goal is callable if its instantiation pattern is contained in the
+call set.  Moreover, a call set of instantiation patterns is always
+finite for a finite program even though it describes an infinite set
+of actual literals whose resolution terminates.
+
+
+
+\section{Prioritised fair SLD-resolution}
+\label{section:5:fairSLD}
+
+In this section, we introduce the novel resolution
+strategy~\emph{prioritised fair SLD-resolution}, or \emph{prioritised
+  resolution} for brevity, which prioritises the selection of literals
+in a goal according to whether or not their resolution terminates.
+Prioritised resolution is an instance of the fair SLD-resolution
+formulated in Chapter~\ref{chapter:3} and, consequently, inherits the
+desirable termination property of fair SLD-resolution, namely, that if
+the resolution of a query terminates using some computation rule, then
+the prioritised fair SLD-resolution of that query also terminates.  As
+we shall see shortly, however, prioritised resolution also overcomes
+the efficiency problems of fair SLD-resolution that were detailed in
+Section~\ref{section:3:limits}.  In the following discussion, we
+borrow terminology from coroutining, reviewed in
+Section~\ref{section:3:SLDF}.
+
+To institute prioritised fair SLD-resolution, a novel computation rule
+is envisaged as follows: given a goal and a set of callable literals,
+the rule selects the leftmost callable literal in the goal.  In the
+case where the goal is floundered, i.e., no known terminating subgoal
+exists in it, a fair resolution step using the breadth-first
+computation rule of Definition~\ref{def:3:fairSLD} is performed.  The
+latter case ensures that fairness is maintained and, therefore, a
+finite SLD-tree is constructed, if at all possible.
+
+The criterion for a literal to be callable is that its prioritised
+SLD-resolution terminates without the need for any fair resolution
+steps.  Thus, inefficient fair resolution steps are eliminated during
+the prioritised resolution of a callable literal and it is precisely
+this fact that makes prioritised resolution more efficient than fair
+SLD-resolution (Definition~\ref{def:3:fairSLD}).  Termination
+analysis, presented later in Section~\ref{section:5:ta}, is used to
+determine whether an instantiation pattern terminates without the need
+for fair resolution steps.  We begin the presentation of prioritised
+resolution by providing the definition of the call set, below.
+
+\begin{definition}[Call set]
+  A~\emph{call set}~\CSet{} is a set of instantiation patterns (from
+  Definition~\ref{def:5:ips}).
+\end{definition}
+
+From this definition, a literal is callable if its instantiation
+pattern is included in the call set of the program.
+
+\begin{definition}[Callable literals]
+  \label{def:5:callable}
+  Let~$A$ be a literal, $\CSet$ be a call set, and~$\alpha$ be the
+  transformation function from Definition~\ref{def:5:alpha}.  Then~$A$
+  is~\emph{callable} with respect to~$\CSet$ if and only
+  if~$\alpha(A)\in\CSet$.
+\end{definition}
+
+The description of the computation rule for prioritised resolution is
+similar to the one for coroutining (from
+Definition~\ref{def:3:comprule}) but instead uses the two previous
+definitions where appropriate.  Finally, prioritised fair
+SLD-resolution can be defined as follows.
+
+\begin{definition}[Prioritised fair SLD-resolution]
+  \label{def:5:fairSLD}
+  Let~$R$ be a computation rule and let~\CSet{} be a set of
+  instantiation patterns.  Furthermore, let~$C=A\If B_1,\dots,B_m$,
+  for~$m\geq0$, be a definite clause and~$G=\goal{A_1,\dots,A_n}$,
+  for~$n\geq1$, a goal.  There are two cases to consider:
+  \begin{enumerate} \setlength\itemsep{0ex}
+  \item  Suppose the selected literal is~$\comprule{R}(G)=A_i$, 
+    for~$1\leq i\leq n$, and that~$A_i$ and~$A$ are unifiable with most 
+    general unifier~$\phi$.  The \emph{SLD-resolvent} of~$C$ and~$G$
+    is the goal
+    \begin{equation*}
+      G'=(\goal{B_1,\dots,B_m,A_1,\dots,A_{i-1},A_{i+1},\dots,A_n})[\phi]
+    \end{equation*}
+  \item Suppose~$G$ is floundered but that~\literal{A_1}
+    and~\literal{A} are unifiable with most general unifier~$\phi$.
+    Then the selected literal is~\literal{A_1} and the SLD-resolvent
+    of~$C$ and~$G$ is the goal
+    \begin{equation*}
+      G'=(\goal{A_2,\dots,A_n,B_1,\dots,B_m})[\phi]
+    \end{equation*}
+  \end{enumerate}
+  The substitution~$\phi$ is called the~\emph{substitution of the
+    SLD-resolution}.
+\end{definition}
+
+Prioritised fair SLD-resolution exhibits more predictable efficiency
+behaviour than that of fair SLD-resolution using the breadth-first
+computation rule since, whenever possible, prioritised resolution will
+select a terminating literal for evaluation over an infinite one.
+Consequently, many useless branches in the SLD-tree that would
+finitely-fail under fair SLD-resolution are completely avoided by
+prioritised resolution.  The practical benefits of executing
+compositional programs using prioritised resolution are examined in
+detail in Chapter~\ref{chapter:6}.
+
+Furthermore, prioritised resolution is suitable for the application of
+tabling techniques, such as those presented in
+Chapter~\ref{chapter:4}, to eliminate the redundant evaluation of
+callable literals.  Therefore, prioritised resolution has the
+potential to increase further its efficiency gains over fair
+SLD-resolution.  This point is pursued in more detail in
+Section~\ref{section:7:further}.
+
+
+\section{Generating a call set automatically}
+\label{section:5:algorithm}
+
+In this section, we describe a novel algorithm---depicted in
+Figure~\ref{fig:5:algorithm}---that automatically constructs a call
+set of a program for use in prioritised resolution.  The algorithm
+commences, for a program~$P$ and some norm function, by
+using~$patterns~P$ to construct the set~$\CSet_0$ of every possible
+instantiation pattern for each predicate defined in~$P$.  The job
+of~$\CSet$ is to accumulate the instantiation patterns of~$\CSet_0$
+whose prioritised resolution terminate without performing any fair
+resolution steps.
+
+On each iteration of the outer loop, a set~$\CSet'$ identical
+to~$\CSet_0$ is created.  Then, for each instantiation
+pattern~$A\in\CSet'$, the following checks are performed.  Firstly,
+the function call~$subsumed~(A,\CSet)$ checks to see if~$A$ is
+subsumed by any instantiation pattern in the call set~$\CSet$,
+according to Definition~\ref{def:5:subsume}.  If so, then~$A$ is
+guaranteed to terminate.  Otherwise, the second check is carried out:
+the function~$finite$ tests whether the instantiation pattern~$A$ has
+a finite prioritised resolution, with respect to the call
+set~$\CSet\cup\set{A}$, without performing any fair resolution steps.
+If either of the two above checks succeed, then~$A$ is removed
+from~$\CSet_0$ and added to~$\CSet$.  The variable~$finished$ is
+assigned the value~$false$ since existing instantiation patterns
+in~$\CSet_0$ may be proved terminating with respect to the expanded
+set~$\CSet$.
+
+The execution of~$generate$ always terminates for a program that
+contains a finite number of clauses since, in this case, the inner
+loop iterates over a finite set and, on each iteration, either
+decreases the size of~$\CSet_0$ or maintains that~$finished=true$.
+The function~$generate$ terminates when every instantiation pattern
+in~$\CSet_0$ cannot be shown to terminate.  Neglecting the
+function~$finite$ for the time being, the efficiency behaviour
+of~$generate~P$ is exponential in the maximal arity of the predicates
+in~$P$ since this factor dominates the cardinality of~$\CSet_0$.
+
+All that remains is the realisation of the function~$finite$, i.e.,
+the determination of whether the prioritised resolution of literals
+with a particular instantiation pattern terminate without performing
+any fair resolution steps.  Such tests exist for the left-to-right
+computation rule~\cite{LS97,CT97,S91} and, in the following section,
+we extend the test of~\cite{LS97} in a straightforward manner to use
+the computation rule of prioritised resolution instead of the
+left-to-right one.
+
+\begin{boxfig}
+  \def\tab{\quad}
+\begin{program}
+generate P=\\
+\tab\text{let} \CSet_0:=patterns~P \text{and} \CSet:=\emptyset \text{and} finished:=false \\
+\tab\text{while not} finished \text{do}\\
+\tab\tab\text{let} \CSet'=\CSet_0 \\
+\tab\tab{}finished:=true \\
+\tab\tab\text{while} \CSet'\neq\emptyset \text{do}\\
+\tab\tab\tab\text{let} A\in\CSet' \text{and} \CSet':=\CSet'-\set{A} \\
+\tab\tab\tab\text{if} subsumed~(A,\CSet) \text{or} %
+finite~(P,A,\CSet)\longrightarrow\\
+\tab\tab\tab\tab\CSet_0:=\CSet_0-\set{A}; \CSet:=\CSet\cup\set{A}; finished:=false\\
+\tab\tab\tab\text{fi} \\
+\tab\tab\text{done}\\
+\tab\text{done}\\
+\tab\text{return} \CSet
+\end{program}
+  \caption{The algorithm for determining a set of callable literals.}
+  \label{fig:5:algorithm}
+\end{boxfig}
+
+
+
+
+\section{Termination analysis}
+\label{section:5:ta}
+
+In the logic programming community, much research has taken place over
+the past decade to detect automatically whether a given goal will
+terminate for a given program~\cite{LS97,CT97,S91,P91}.  However, all
+of the algorithms developed test termination with respect to the
+left-to-right computation rule of Prolog (Definition~\ref{def:2:SLD}).
+In this section, we review the termination test introduced
+by~\cite{LS97} and present a straightforward modification to it to
+allow the termination of literals to be determined for the computation
+rule of prioritised resolution, rather than for the left-to-right one.
+The adapted test is a vital component of the algorithm in
+Figure~\ref{fig:5:algorithm} which constructs a program's call set
+automatically for prioritised resolution.  Thus, for the first time,
+termination analysis is used to improve the execution efficiency of
+logic programs.
+
+The existing test is augmented with the notion of a call set as well
+as the novel computation rule of prioritised resolution, both
+introduced in Section~\ref{section:5:fairSLD}.  Moreover, in
+Section~\ref{section:5:extensions}, the termination test is adapted to
+cope with the occurrence of higher-order predicates in
+programs---pervasive in compositional programs---which was neglected
+in the original presentation of the test~\cite{LS97}.  
+
+Termination analysis attempts to show that the SLD-tree for a literal
+contains no infinite branches.  Broadly speaking, the instantiation
+pattern of a literal, with respect to some norm, is used to to
+generate an approximation of the actual SLD-tree.  Each derivation is
+shown to terminate by demonstrating that the size of each recursive
+call to a predicate strictly decreases in size, with respect to some
+well-founded order.  The size of a term is determined by an
+appropriate norm function and the ordering is defined by the
+comparison of symbolic norms.  Only arguments that are instantiated
+enough are considered in termination analysis since only they have a
+constant symbolic norm and can therefore be meaningfully compared.
+The choice of norm used in termination analysis, then, is crucial: an
+inappropriate norm may fail to identify some arguments of a literal as
+instantiated enough when another norm would not.  Consequently, a
+proof of termination for a literal may be impossible.  The following
+example illustrates this point.
+
+\begin{example}
+  \label{ex:5:norm}
+  Consider~\literal{append (1:A:3:nil) X (B:2:3:4:nil)}.  Both the
+  first and third arguments of the literal are instantiated enough
+  with respect to the list-size norm.  However, neither argument is
+  instantiated enough with respect to the term-size norm.  In this
+  latter case, termination analysis would be unable to prove
+  that the literal terminates.
+\end{example}
+
+Since an arbitrary number of conceivable norms exist, it would be
+desirable to discover a method of automatically deriving the most
+suitable norm to use in a termination analysis, i.e., the norm that
+permits the greatest number of literals to be proven to terminate.  To
+date, we have been unable to formalise such a process, although one
+possible direction of future research in this area is discussed in
+Section~\ref{section:7:further}.  In the rest of this section, we
+consider proving termination of programs with respect to the
+term-size norm of Example~\ref{ex:5:termsize}.
+
+
+
+\subsection{An informal example of termination analysis}
+\label{section:5:informal}
+
+To motivate the process of termination analysis, consider the
+following predicate that determines if one list is a sublist of
+another list:
+\begin{prolog}
+sublist X Y :- append U X V, append V W Y. 
+\end{prolog}
+Therefore, $X$ is a sublist of~$Y$ if there exists three lists~$U$,
+$V$, and~$W$ such that~$U++X=V$ and~$V++W=Y$.  Let us informally
+demonstrate how the following query can be shown to terminate under
+prioritised fair SLD-resolution with respect to the term-size norm:
+\begin{query}
+\label{query:5:sublist}
+# :- sublist X (a:b:c:nil). 
+\end{query}
+The instantiation pattern for query~(\ref{query:5:sublist})
+is~\literal{sublist nie ie}, where the symbolic norm
+of~\literal{a:b:c:nil} is~6 with respect to the term-size norm.  A
+portion of the prioritised fair SLD-tree for~(\ref{query:5:sublist})
+is depicted in Figure~\ref{fig:5:sublist}, where the selected literal
+at each resolution step is underlined.
+
+Termination analysis approximates the shape of the actual SLD-tree by
+replicating the resolution step made at each node.  In this way,
+portions of a derivation are generated until a recursive call to a
+literal on the path is discovered, or all such non-recursive portions
+have been examined.  At each recursive call, it is possible to check
+whether the call has decreased in size since its initial appearance by
+comparing the symbolic norm of each appropriate argument.
+
+The approximated tree usually contains far fewer nodes than the actual
+SLD-tree since recursive calls are terminal nodes in the analysis.
+Moreover, since each literal is represented by its instantiation
+pattern, the termination test does not perform explicit unification of
+literals in an abstract resolution step.  To explain, consider
+performing a simulated resolution step for an abstract literal and a
+program clause: the formal parameters of the clause are instantiated
+enough if the corresponding arguments of the abstract literal are
+instantiated enough.  Then, for each subgoal in the body of the
+clause, if all the variables contained in each of its arguments are
+instantiated enough then that argument becomes instantiated enough.
+These new subgoals are then used to create more abstract resolutions,
+following the actual resolution performed in the real SLD-tree.
+
+\begin{boxfig}
+  \vskip1ex
+  \hskip-5em\input{sublist.tex}
+  \caption{The prioritised fair SLD-tree for \goal{sublist~X~(a:b:c:nil)}.}
+  \label{fig:5:sublist}
+\end{boxfig}
+
+So, in the SLD-tree of Figure~\ref{fig:5:sublist}, node~1 generates
+node~2 via the sole clause of~\literal{sublist}.  In the abstract
+resolution step for this clause and the instantiation
+pattern~\literal{sublist nie ie}, only the final argument in the
+subgoal~\literal{append~V~W~(a:b:c:nil)} is instantiated enough with
+symbolic norm~6.  Furthermore, this literal is selected for resolution
+in node~2 since it is callable.  Let us show why this is the case.
+The instantiation pattern for the selected literal
+is~\literal{append~nie~nie~ie}.  In node~2, the resolution of it with
+the second clause for~\literal{append} produces node~5, introducing
+the next selected literal~\literal{append~X_1~W~(b:c:nil)}, i.e., a
+recursive call to~\literal{append}.  Again, this literal has only its
+third argument instantiated enough, but this time with symbolic norm~4
+with respect to the term-size norm.  Now, since the third argument in
+the recursive call has a smaller norm than the original and there is
+only one recursive clause for~\literal{append} in the program, we
+deduce that all calls to~\literal{append} terminate that have an
+instantiated enough third argument with respect to the term-size norm.
+
+The knowledge that the selected literal in node~2 terminates leaves us
+with the proof of whether the consequently instantiated version
+of~\literal{append~U~X~V} terminates.  The concern here is to
+determine whether any of the variables in this term will have become
+instantiated enough (with respect to the term-size norm) after the
+successful resolution of~\literal{append~V~W~(a:b:c:nil)}.  This
+information is gleaned from a preliminary stage of termination
+analysis, called \emph{instantiation analysis}, that determines the
+possible instantiation patterns of literals in the success set of a
+predicate.  Instantiation analysis is detailed in
+Section~\ref{section:5:ia} but, for the time being, let us assume that
+both~\literal{V} and~\literal{W} become instantiated enough.
+
+Therefore, the final argument of~\literal{append~U~X~V} becomes
+instantiated enough.  The size of~\literal{V} follows from constraints
+that exist between the sizes of the arguments of~\literal{append}.
+These constraints---established during another preliminary stage of
+termination analysis, called \emph{constraint analysis}---provide
+vital information regarding the relative size of arguments and,
+consequently, help establish that recursive calls decrease in size.
+In the current example, however, such information is not necessary.
+Indeed, constraint analysis is an optional component of termination
+analysis but, more often than not, is essential to prove termination
+for a query.  Returning to the example, the remaining subgoal has the
+instantiation pattern~\literal{append~nie~nie~ie}.  However, such
+patterns have just been proven to terminate.  Therefore, we deduce
+that calls to~\literal{sublist} that have their second argument
+instantiated enough with respect to the term-size norm terminate since
+every branch in the abstract tree is finite.
+
+The motivating example above provides an informal description of
+termination analysis for logic programs; we will return to this
+example later in the chapter and present a rigorous termination
+analysis once the necessary machinery has been introduced.  The
+critical benefit of termination analysis is that termination is
+determined for instantiation patterns of literals with respect to some
+norm.  Therefore, the result of termination analysis holds
+for~\emph{all} literals that share the same instantiation pattern.  In
+the following section, the process of instantiation analysis is
+detailed which identifies all those arguments of a literal that become
+instantiated enough after its successful resolution.
+
+
+
+\subsection{Instantiation analysis}
+\label{section:5:ia}
+
+For a given predicate and a norm, instantiation analysis determines
+every possible instantiation pattern of the literals that are
+contained in the success set of the predicate, with respect to the
+norm.  So, for the~\literal{append} predicate and the term-size norm,
+instantiation analysis would discover that calls to~\literal{append}
+where only the third argument is instantiated enough result in the
+other two arguments being instantiated enough on termination.
+Alternatively, calls to~\literal{append} where only the first argument
+is instantiated enough result in the remaining two arguments being
+insufficiently instantiated with respect to the term-size norm.
+
+In this section, we describe the process of instantiation analysis,
+originally introduced by~\cite{LS97}, which is a relatively simple
+application of abstract interpretation of logic programs, due
+to~\cite{CC92}.  In the following discussion, we use the terminology
+introduced in Section~\ref{section:5:callable}, in particular the
+abstraction function~$\alpha$ from Definition~\ref{def:5:alpha}.  In
+addition, from the standard definition of the Herbrand base of a
+program~\cite{Llo87}, we define the~\emph{extended} Herbrand base of a
+program which differs from the standard one only in that it also
+contains literals that include variables.
+
+The instantiation analysis of a program is computed by way of a
+bottom-up abstract interpretation.  For a program~$P$ and its extended
+Herbrand base~$B$, the effect of the instantiation analysis of~$P$ is
+described as an immediate consequence operator~$\TP:\Pow B->\Pow B$.
+The behaviour of the function~$\TP$ is defined as follows: for a
+set~$S\subseteq B$, $\TP(S)$ is the set of literals in~$B$ that are
+heads of the clauses in~$P$ whose body literals all appear in~$S$.
+The least fixed-point of~$\TP$ therefore comprises those literals
+in~$B$ that have an SLD-refutation with the identity substitution as
+the computed answer, i.e., that are logical consequences of~$P$.
+Although this set may be infinite, we can appeal to the Fixed-Point
+Abstraction Theorem~\cite{CC92} to help us compute the finite set of
+its instantiation patterns.
+
+The Fixed-Point Abstraction Theorem is a standard result in logic
+programming which essentially permits the abstract interpretation of
+the least fixed-point of a function to be computed instead as the
+least fixed-point of an abstract interpretation of the function's
+domain.  A number of rigorous conditions must be met by the function
+and the abstraction operator, in our case the functions~$\TP$
+and~$\alpha$, respectively; the details of showing that the
+instantiation analysis adheres to these conditions can be found
+in~\cite{LS96}.  In our case, the Fixed-Point Abstraction Theorem
+dictates that, if a literal~$A$ is a logical consequence of a
+program~$P$, then the abstract interpretation of that literal, i.e.,
+$\alpha(A)$, is contained in the minimal model of a program~$P'$,
+where~$P'$ is an abstract interpretation of~$P$.  More specifically,
+we have that~$\alpha(\kw{lfp}(\TP)) \subseteq\kw{lfp}(\TPP)$
+where~`\kw{lfp'} is the least fixed-point operator.
+
+The first step in describing the algorithm of instantiation analysis
+is to provide the function that transforms a program~$P$ into the
+abstract program~$P'$ as follows: for each clause~$C$ in~$P$
+having~$n$ distinct variables, we create all~$2^n$ instances of~$C$,
+obtained by either substituting the special token~`\literal{ie}' for
+each variable or leaving the variable unchanged.  For each new
+clause~$C'$, we apply~$\alpha$ to each literal in~$C'$, resulting in a
+ground clause.  The whole process produces a program~$P'$ that
+consists solely of ground clauses and, hence, its minimal model, i.e.,
+the set of all literals that are true consequences of~$P'$, can be
+computed bottom-up in a finite number of steps.  
+
+The following example illustrates how to compute the minimal model of
+a program.
+
+\begin{example}
+  \label{ex:5:ia}
+Consider the~\literal{append} predicate whose definition is repeated
+below.
+\begin{prolog}
+append nil Y Y :- .
+append (A:X) Y (A:Z) :- append X Y Z.
+\end{prolog}
+Let us construct the abstract representations of the first clause
+according to the method described above, with respect to the term-size
+norm.  The abstraction process results in the following two new
+clauses obtained by substituting the special term~\literal{ie} for the
+variable~\literal{Y} and by leaving~\literal{Y} unchanged.
+\begin{prolog}
+append nil Y Y :- .
+append nil ie ie :- .
+\end{prolog}
+To each of these new clauses we apply the operator~$\alpha$, from
+Definition~\ref{def:5:alpha}, which respectively produces the
+following two ground abstract clauses:
+\begin{prolog}
+append ie nie nie :- .
+append ie ie ie :- .
+\end{prolog}
+The next step is to translate the second clause of~\literal{append},
+which contains~four distinct variables, into its~$2^4=16$ abstract
+clauses.  For reasons of brevity, let us detail the construction of
+only one abstract clause: given the
+substitution~$\set{\single{X}{ie},\single{Y}{ie},\single{Z}{ie}}$, we
+obtain the intermediate clause
+\begin{prolog}
+append (A:ie) ie (A:ie) :- append ie ie ie.
+\end{prolog}
+As before, we apply~$\alpha$ to each literal in this clause which
+results in the following abstract clause:
+\begin{prolog}
+append nie ie nie :- append ie ie ie.
+\end{prolog}
+Once we have obtained all the abstract clauses for the original
+program by following the method described above, we can then compute
+the minimal model of the abstract interpretation of~\literal{append},
+starting with~$\TP(\emptyset)$ which results in a set that contains
+all the head literals of each fact in the abstract program.
+Specifically, in the current example we arrive at the set
+\begin{equation*}
+\TP(\emptyset)=\set{append~ie~nie~nie, append~ie~ie~ie}.
+\end{equation*}
+We compute the next element in the least fixed point from this set
+as~$\TP(\TP(\emptyset))$, and continue the process until a fixed point
+is reached.
+
+Ultimately, instantiation analysis of~\literal{append} produces the
+set
+\label{set:5:app1}%
+\begin{equation*}
+  \set{append~ie~ie~ie,append~ie~nie~nie,append~nie~ie~nie,append~nie~nie~nie}
+\end{equation*}
+of instantiation patterns.  Therefore, every literal in the success
+set of~\literal{append} must have one of these instantiation patterns.
+
+The use of a different norm naturally results a different set of
+instantiation patterns.  For example, the set~$\set{append~ie~ie~ie,
+append~ie~nie~nie}$ is produced by using the list-size norm, instead.
+\end{example}
+
+
+
+\subsection{Mappings}
+\label{section:5:mappings}
+
+The basic component of the termination test of~\cite{LS97} is a
+graph---historically known as a~\emph{mapping}~\cite{S91}---which is
+constructed for each clause (other than facts) in the program.  A
+mapping is the abstract representation of a clause referred to in the
+motivating example of Section~\ref{section:5:informal}.  Each node in
+a mapping corresponds to an argument of a literal in the clause.  Arcs
+connect nodes and make explicit the size relationships between various
+arguments of the literals in the clause.  In addition, a mapping
+identifies those arguments that are instantiated enough with respect
+to some norm.  Essentially, mappings abstractly describe finite
+portions of the SLD-tree for a query.  Termination analysis uses
+mappings to approximate the actual SLD-tree for a query and applies
+certain rules, which are formulated in this section, to the abstract
+tree to determine whether it is finite.  The definitions contained in
+this section are standard from~\cite{LS97}.
+
+\begin{definition}[Mappings]
+  \label{def:5:mappings}
+  For a given norm and a clause~$C$ with a non-empty body, the
+  \emph{mapping} of~$C$ is a directed, weighted graph.  A node in the
+  graph corresponds to an argument position of a literal in~$C$ and is
+  labelled with the corresponding argument.  A node is
+  coloured~\emph{black} if the label is instantiated enough with
+  respect to the norm, or~\emph{white} otherwise.  A zero-weight arc
+  connects two nodes with equal symbolic norm.  A weighted arc
+  connects a pair of nodes such that the difference between their
+  symbolic norms is a linear expression with (non-negative)
+  non-positive coefficients and a (positive) negative constant term.
+\end{definition}
+\hyperrefskipvspace
+\begin{example}
+  \label{ex:5:rev2}
+  Consider again the~\literal{reverse} predicate whose definition is
+  repeated below:
+\begin{prolog}
+reverse nil nil :- .
+reverse (A:X) Y :- reverse X Z, append Z (A:nil) Y.
+\end{prolog}
+  Using the term-size norm, the mapping for the second clause is
+  \begin{equation}
+    \label{mapping:5:rev1}
+    \begin{gathered}
+      \xymatrix  @W=1em @C=5em {
+        reverse & {\node(w){A:X}} \ar @/^/ [d]^{2+A}
+        & {\node(w){Y}}\ar @/^/[ddr]^0 \\
+        reverse & {\node(w){X}}   \ar @/^/[u]^{-(2+A)} 
+        & {\node(w){Z}}\ar @/^/ [dl]^0\\
+        append  & {\node(w){Z}} \ar @/^/[ru]^0
+        & {\node(w){A:nil}} 
+        & {\node(w){Y}}\ar @/^/[luu]^0}
+    \end{gathered}
+  \end{equation}
+  The head of the clause appears at the top of the mapping followed by
+  successive literals in the body.  Notice that there is no arc
+  between the nodes labelled with~\literal{A:X} and~\literal{A:nil};
+  their symbolic norms are respectively~$2+A+X$ and~$2+A$, and the
+  difference between these two norms is~$X$.  The lack of a positive
+  constant term in this norm indicates that we cannot be certain that
+  the first term will always be strictly larger than the second, with 
+  respect to the term-size norm.  For example, the
+  variable~\literal{X} could eventually be bound to~\literal{nil}
+  whose symbolic norm is~0.
+\end{example}
+
+For brevity, we will often replace zero-weight arcs by unlabelled,
+undirected arcs and will omit negative-weight arcs, simply assuming
+their existence.  Therefore, mapping~(\ref{mapping:5:rev1}) is
+equivalent to the mapping
+\begin{equation}
+  \label{mapping:5:rev2}
+  \begin{gathered}
+    \xymatrix  @W=1em @C=5em {
+      reverse & {\node(w){A:X}} \ar [d]^{2+A}
+      & {\node(w){Y}}\ar@{-} [ddr] \\
+      reverse & {\node(w){X}} & {\node(w){Z}}\ar@{-} [dl]\\
+      append  & {\node(w){Z}} & {\node(w){A:nil}} & {\node(w){Y}}}
+  \end{gathered}
+\end{equation}
+which is easier on the eye than its counterpart.
+
+Representing clauses as mappings captures concisely the relationships
+between the sizes of various arguments.  Some of these relationships
+can be inferred simply from the symbolic norms of each node in a
+mapping but others can be derived in a more sophisticated fashion by
+scrutinising the clauses of a predicate.  Indeed, the process of
+constraint analysis, detailed later in Section~\ref{section:5:ca},
+provides such extra relationships, called~\emph{constraints}.  A
+constraint between two nodes in a mapping is represented by an
+undirected arc if the nodes have the same symbolic norm, or by an arc
+of weight~1 if the symbolic norm of the first is greater than that of
+the second.  Once constraints are known between nodes in a mapping, we
+can insert appropriate arcs to represent this knowledge.  The
+following example illustrates this process.
+
+\begin{example}
+  For the~\literal{reverse} predicate of Example~\ref{ex:5:rev2},
+  suppose we know that the length of the first list argument
+  to~\emph{reverse} is equal to the length of its second list
+  argument.  We can represent this constraint by inserting an
+  undirected arc (dotted, for emphasis) into
+  mapping~(\ref{mapping:5:rev2}) between the arguments of the first
+  subgoal of the clause as follows:
+  \begin{equation}
+    \label{mapping:5:rev3}
+    \begin{gathered}
+      \xymatrix  @W=1em @C=5em {
+        reverse & {\node(w){A:X}} \ar [d]^{2+A}
+        & {\node(w){Y}}\ar@{-} [ddr] \\
+        reverse & {\node(w){X}} \ar @{.} [r]& {\node(w){Z}}\ar@{-} [dl]\\
+        append  & {\node(w){Z}} & {\node(w){A:nil}} & {\node(w){Y}}}
+    \end{gathered}
+  \end{equation}
+  By doing so, we explicitly indicate that the variables~\literal{X}
+  and~\literal{Z} have the same symbolic norm.
+\end{example}
+
+Constraint analysis provides crucial information about argument sizes
+in a clause without which proving termination of a literal may be
+impossible.  Moreover, inserting constraints into a mapping often
+further elucidates the relationships between argument sizes since we
+may be able to infer more relationships from the extra information
+gleaned from the constraints.  Technically, we can infer the existence
+of other arcs based on traversing~\emph{paths} in a mapping, which we
+define next.
+
+\begin{definition}[Paths]
+  \label{def:5:paths}
+  Let~$M$ be a mapping.  A path between nodes~$u$ and~$v$ in~$M$ has
+  \emph{positive-weight} if the sum of the weights along the path is a
+  linear expression in which the coefficients are non-negative and the
+  constant term is positive.  A path between nodes~$u$ and~$v$ in~$M$
+  has \emph{zero-weight} if it contains no unlabelled arcs and the sum
+  of the weights along the path is~zero.
+\end{definition}
+
+Essentially, arcs are inferred in a similar vein to taking the
+transitive closure of a mapping but not identically since
+transitivity is predicated by the following rules.
+
+\begin{definition}[Inferred arcs]
+  \label{def:5:inferarcs}
+  Let~$M$ be a mapping, and~$u$ and~$v$ be nodes in~$M$.  An
+  undirected arc can be inferred between~$u$ and~$v$ if there is a
+  zero-weight path between them.  An unlabelled arc can be inferred
+  from~$u$ to~$v$ if there is a positive-weight path between them.
+\end{definition}
+\hyperrefskipvspace
+\begin{example}
+  For mapping~(\ref{mapping:5:rev3}), we can infer the new mapping
+  \begin{equation}
+    \label{mapping:5:rev4}
+    \begin{gathered}
+      \xymatrix  @W=1em @C=5em {
+        reverse & {\node(w){A:X}} \ar [d]^{2+A} \ar @{.>} @/_4ex/ [dd]
+        \ar @{.>}[rd]
+        & {\node(w){Y}}\ar@{-} [ddr] \\
+        reverse & {\node(w){X}} \ar @{-}[r] \ar @{.} [d]
+        & {\node(w){Z}}\ar@{-} [dl]\\
+        append  & {\node(w){Z}} & {\node(w){A:nil}} & {\node(w){Y}}}
+    \end{gathered}
+  \end{equation}
+  The inferred arcs are dotted for emphasis.
+\end{example}
+
+The activity of inserting arcs into a mapping may introduce cycles
+into it.  The existence of a positive-weight cycle in a mapping means
+that, for some norm and a node labelled with~\literal{T}, we have
+that~$\norm{}{T}<\norm{}{T}$ which is impossible.  Therefore, a
+mapping with a positive-weight cycle corresponds to a portion of the
+SLD-tree that cannot actually occur and we can disregard such
+mappings.  We identify a mapping as~\emph{consistent} if it does not
+contain any positive-weight cycles.
+
+Now that we have introduced the abstract representation of a clause,
+we introduce the notion of merging subgoals in a mapping.  Merging two
+subgoals corresponds to their unification in the actual SLD-tree.  The
+basic principle of merging two nodes in a mapping is that if either
+node is instantiated enough then both nodes become so after merging.
+The process of merging is defined below.
+
+\begin{definition}[Merging subgoals]
+  \label{def:5:merge}
+  Let~$P$ and~$Q$ be two subgoals in a mapping labelled with the same
+  predicate.  We can \emph{merge}~$P$ and~$Q$ to form a new subgoal as
+  follows:  for each corresponding node in~$P$ and~$Q$, we form a new
+  node that is black if either of the two nodes are black, otherwise
+  the new node is white.  The arcs of the new subgoal are the union of
+  the arcs between the nodes of~$P$ and~$Q$.
+\end{definition}
+
+Merging subgoals essentially corresponds to the application of a
+substitution over literals in goal.  Moreover, should a node be
+instantiated enough, we assume that all variables contained in the
+label of that node are instantiated enough, again in analogy with
+variables becoming bound in the actual SLD-tree.  Therefore, once new
+nodes in a mapping become instantiated enough, other nodes in the
+mapping may consequently become instantiated enough; we can infer
+precisely which nodes are affected according to the following
+definition.
+
+\begin{definition}[Inferred instantiations]
+  \label{def:5:inferinst}
+  Let~$M$ be a mapping, and~$u$ and~$v$ be nodes in~$M$.  If~$u$ is
+  black and there is a zero- or positive-weight path from~$u$ to~$v$,
+  then~$v$ is also black.  A variable is instantiated enough if it
+  appears in the label of a black node.  Any node is black if all the
+  variables in its symbolic norm are instantiated enough.
+\end{definition}
+
+In this section, we have introduced the abstract representation of a
+clause as a mapping and shown how the constraints between the sizes of
+arguments can be modelled as arcs in the mapping.  In the following
+section, we show how mappings are used to infer constraints between
+the arguments of a predicate.  This process of~\emph{constraint
+  inference} is a precursor to the termination test and provides vital
+information that allows us to prove the termination of many literals.
+
+
+
+\subsection{Constraint analysis}
+\label{section:5:ca}
+
+Constraint analysis infers relationships between the size of arguments
+in a predicate, with respect to a norm, by examining a logic program
+in a bottom-up fashion.  In this section, we review the process of
+constraint analysis introduced by~\cite{LS97}.  A constraint inferred
+by this process corresponds to an arc between arguments in the head
+literal of a mapping.  Thus, we have~\emph{equality} constraints,
+corresponding to undirected arcs in the mapping,
+and~\emph{monotonicity} constraints, corresponding to directed arcs.
+Alternative forms of constraint analysis have been considered in the
+past~\cite{CT97,S91,UG88} that use~\emph{linear inequalities} which
+can infer constraints that cannot be inferred by the method reviewed
+here.  Conversely, the analysis in this section can infer constraints
+that cannot be inferred by linear inequalities.  The process of
+constraint analysis is optional in termination analysis but, without
+it, the proof of termination for many literals becomes impossible.  A
+constraint for our purposes is as follows.
+
+\begin{definition}[Constraint pattern]
+  \label{def:5:constraint}
+  A~\emph{constraint pattern}, or simply~\emph{constraint}, is the
+  restriction of a mapping to the nodes of only one subgoal.  Each
+  node is white and the arcs are restricted to only those between the
+  nodes of the subgoal.
+\end{definition}
+\noindent
+An example constraint for the predicate~\literal{append} is
+\begin{equation}
+  \label{eq:5:const:app}
+  \begin{gathered}
+    \xymatrix @W=1em @C=5em {
+      append & {\node(w){}} & {\node(w){}} \ar @{-}[r] & {\node(w){}}
+      }
+  \end{gathered}
+\end{equation}
+which indicates that the second and third arguments
+to~\literal{append} have equal size.  Since a constraint is a subgoal,
+a constraint can be merged with another subgoal according to
+Definition~\ref{def:5:merge}.
+
+The algorithm we review for constraint inference, which is due
+to~\cite{LS97}, employs an abstract interpretation of programs similar
+to that used in the instantiation analysis of
+Section~\ref{section:5:ia}.  This time, however, the abstraction
+function~$\alpha$ takes a term~$T\in B$ to the constraint pattern that
+can be inferred for~$T$ according to some norm.  For example, using
+the term-size norm, $\alpha$ maps the literal~\literal{append~nil~Y~Y}
+to the constraint~(\ref{eq:5:const:app}) since the norms of the last
+two arguments are equal.  We attempt to infer a new constraint for the
+predicate in the head of a mapping, using the method defined below.
+
+\begin{definition}[Constraint inference]
+  \label{def:5:inferconst}
+  Let \literal{C=A:-B_1,\dots,B_n}, for~$n\geq1$ be a clause.  We
+  derive a new constraint for the predicate of~\literal{A} as follows:
+  \begin{enumerate}
+    \setlength\itemsep{0ex}
+  \item Let~$M$ be the mapping of~$C$.
+  \item For each~$B_i$, where~$1\leq i\leq n$, select a constraint
+    inferred already for~$B_i$.  If none exists, $C$ cannot
+    be used to infer a new constraint.  Otherwise, merge the
+    constraint and the subgoal~$B_i$ in~$M$ according to
+    Definition~\ref{def:5:merge}.
+  \item Infer all arcs according to Definition~\ref{def:5:inferarcs}.
+  \end{enumerate}
+  If~$M$ is consistent then the constraint pattern for~$A$ is inferred
+  as a new constraint for the predicate of~$A$.
+\end{definition}
+
+Suppose~$C$ is the set of all constraints and~$P$ is a program.  Then
+the effect of a single inference step can be described as an immediate
+inference operator~$\IP:\Pow C->\Pow C$ as follows: for a set of
+constraints~$S\subseteq C$, the set~$\IP(S)$ contains those
+constraints inferred according to Definition~\ref{def:5:inferconst}
+for the predicate of each constraint in~$S$.  Since~$\IP$ is both
+monotonic and continuous, and the set of abstract clauses is finite,
+the least fixed point of~$\IP$ can be computed iteratively in a finite
+number of steps.  The Fixed-Point Abstraction Theorem gives us that,
+for each literal~$A$ that is a logical consequence of~$P$, $A$
+satisfies at least one constraint in the fixed-point of~$\IP$.  That
+is, $\alpha({\rm lfp}(\TP))\subseteq{\rm lfp}(\IP)$ where~\TP{} is the
+immediate consequence operator of Section~\ref{section:5:ia} and `lfp'
+is the least fixed-point operator.  The details of fixed-point
+abstraction in constraint analysis are given by~\cite{LS96}.  The
+following example illustrates the inference of constraints for a
+program.
+
+\begin{example}
+  Consider the inference of constraint patterns for
+  the~\literal{append} predicate.  We have that~$\IP(\emptyset)$
+  comprises the single constraint~(\ref{eq:5:const:app}), obtained
+  from the first (fact) clause.  For the next ordinal of~$\IP$, we
+  take the basic mapping for the second clause of~\literal{append} and
+  follow the process described in Definition~\ref{def:5:inferconst}.
+  We end up with the following mapping, where the solid arcs are
+  from the basic mapping and the dotted arcs are the inferred arcs.
+  \begin{gather*}       
+  \label{mapping:5:appendbasic}
+  \begin{mapping}
+    \xymatrix  @W=1em @C=5em {
+      append & {\node(w){A:X}} \ar [d]^{2+A}
+             & {\node(w){Y}}   \ar @{-} [d]   
+             & {\node(w){A:Z}} \ar [d]^{2+A} \ar @{.>} [l] \ar @{.>} [dl]\\
+      append & {\node(w){X}}   
+             & {\node(w){Y}} 
+             & {\node(w){Z}} \ar @{.} [l]
+      }
+  \end{mapping}
+  \end{gather*}
+  Thus, we are able to derive a single additional constraint
+  for~\literal{append}, namely
+  \begin{equation*}
+    \begin{gathered}
+      \xymatrix @W=1em @C=5em {
+        append & {\node(w){}} & {\node(w){}}& {\node(w){}}  \ar [l] 
+        }
+    \end{gathered}
+  \end{equation*}
+  which indicates that the third argument is larger than the second.
+\end{example}
+
+The constraints inferred by the process described in this section are
+vital for the success of termination analysis.  In the following
+section, we describe the termination analysis of~\cite{LS97} and its
+novel adaptation to test termination of programs using prioritised
+resolution (Definition~\ref{def:5:fairSLD}).
+
+
+
+\subsection{The termination test}
+
+In this section, we adapt the termination test of~\cite{LS97} to use
+the computation rule of prioritised resolution, described in
+Definition~\ref{def:5:fairSLD}, rather than the left-to-right one.
+The alterations to the existing test are relatively straightforward,
+requiring only the integration of the notion of a call set and the
+novel computation rule of prioritised resolution into the method of
+generating query-mapping pairs (Definition~\ref{def:5:mkqmpairs}).
+Nevertheless, the extended termination test equips us with the power
+to implement the novel algorithm, presented earlier in
+Section~\ref{section:5:algorithm}, which automatically generates a
+call set of a program for use with prioritised resolution.  The
+application of termination analysis in this way to improve the
+execution efficiency of resolution is unique to this thesis.
+
+Termination analysis constructs an abstract version of the actual
+SLD-tree and tests whether every recursive call in the tree is finite.
+The crucial point of termination analysis is that a recursive call
+will be finite if certain arguments of it decrease in size: this
+observation is formalised and proved later in
+Theorem~\ref{theorem:5:ta}, which is originally due to~\cite{S91}.  We
+construct the abstract tree by mimicking the actual resolutions made
+in the SLD-trees.  The crucial components in the abstract version are
+the selected literal and the relevant program clause.  Therefore, an
+abstract resolution step is characterised by the abstract forms of
+both of these components.  The abstract form of the program clause is
+a mapping (Definition~\ref{def:5:mappings}) and a `query pattern',
+defined next.
+
+\begin{definition}[Query pattern]
+  \label{def:5:qp}
+  A~\emph{query pattern} is the restriction of a mapping to the nodes
+  of only one subgoal.  The arcs of the query pattern are restricted
+  to those between the nodes of the subgoal. 
+\end{definition}
+
+Two query patterns are~\emph{identical} if they are labelled by the
+same predicate, corresponding nodes are the same colour and also have
+the same arcs between them.  An instantiation pattern is obtained from
+a query pattern in the obvious manner: an argument in the
+instantiation pattern is~$ie$ if its counterpart in the query pattern
+is black, otherwise the argument is~$nie$.
+
+Let us how see how an actual resolution step is modelled abstractly
+using mappings.  Consider a prioritised resolution step with a
+callable literal and a suitable program clause.  The selected literal
+in the subsequent step is one of those introduced by the previous
+step, i.e., a subgoal in the body of the program clause used in the
+previous resolution.  In order to construct an abstract portion of a
+derivation, we restrict our attention in an abstract resolution step
+to the head of a mapping and the subgoal in its body corresponding to
+the next selected literal.  We refer to this restriction of a mapping
+as its `summary', formalised in the next definition.
+
+\begin{definition}[Summary mapping]
+  \label{def:5:summary}
+  Let~$M$ be a consistent mapping of some program clause~$C$.  A
+  \emph{summary mapping} of~$M$ is a mapping that comprises only the
+  following: the nodes corresponding to the head of~$C$, called
+  the~\emph{domain}; the nodes corresponding to one subgoal of~$C$,
+  called the~\emph{range}; and the arcs between these nodes in~$M$.
+  Moreover, we delete the label from each node, the weight from each
+  non-zero arc, and also delete all non-zero arcs that connect nodes
+  other than black ones.
+\end{definition}
+\hyperrefskipvspace
+\begin{example}
+  The summary mapping of~(\ref{mapping:5:rev4}), with its range being
+  the second subgoal in its body, is
+  \begin{equation}
+    \label{mapping:5:revsummary}
+    \begin{gathered}
+      \xymatrix @W=1em @C=5em {
+        reverse & {\node(w){}} \ar [d]  & {\node(w){}}\ar@{-} [dr] \\
+        append  & {\node(w){}} & {\node(w){}} & {\node(w){}}}
+    \end{gathered}
+  \end{equation}
+  The query pattern for the range of this summary is
+  \begin{equation}
+    \label{mapping:5:rev5}
+    \begin{gathered}
+      \xymatrix @W=1em @C=5em {
+        append  & {\node(w){}} & {\node(w){}} & {\node(w){}}
+        }
+    \end{gathered}
+  \end{equation}
+  The query pattern is bereft of arcs since no arcs appear
+  in~(\ref{mapping:5:revsummary}) between the nodes
+  of~\literal{append}.
+\end{example}
+
+A summary mapping isolates successive selected literals in a pair of
+resolution steps; the domain of the summary is the selected literal of
+the first resolution step and the range is the selected literal in the
+following step.  The literal in the range, as in the actual
+SLD-resolution, is then `unified' with an appropriate mapping.  The
+repetition of this process allows us to generate an abstract version
+of the actual SLD-tree.
+
+From a summary mapping, we define `query-mapping pairs' that represent
+finite portions of actual SLD-derivations.  Using a technique of
+`composing' query-mapping pairs, the termination test generates all
+possible combinations of pairs that can be formed by the computation
+rule, and tests all recursive pairs for a strict decrease in size.
+Query-mapping pairs are defined as follows.
+
+\begin{definition}[Query-mapping pairs]
+  \label{def:5:qmpairs}
+  A \emph{query-mapping pair}~$(P,H)$ consists of a query pattern~$P$
+  and a summary mapping~$H$ such that the predicate labelling~$P$ is
+  identical to the predicate labelling the domain of~$H$.
+\end{definition}
+
+The range of a query-mapping pair, interpreted as a query pattern, is
+used to construct subsequent mappings.  From these mappings, new
+query-mapping pairs are generated according to the computation rule of
+the resolution strategy; for example, \cite{LS97} use the
+left-to-right computation rule.  However, we are instead interested in
+generating query-mapping pairs for the computation rule of prioritised
+resolution.
+
+So, given a query pattern for some predicate, we create a mapping for
+it using one of the predicate's program clauses.  The head of the
+mapping and the query pattern are then merged and a constraint is
+added for each previously selected subgoal in the mapping, which are
+recorded in a sequence that makes explicit the prior order of
+selection.  The key point of the sequence is that each previously
+selected literal in it is assumed to terminate and, therefore, to be a
+logical consequence of the program.  As a result, we can merge with
+each such literal a subsuming instantiation pattern, created during
+instantiation analysis, as well as a constraint, created during
+constraint analysis.  All extra arcs and bindings are then inferred.
+The final step is to select from the remaining subgoals in the clause
+the leftmost one whose binding pattern is contained in the call set.
+This process simulates the actual computation rule of prioritised
+resolution.  A query-mapping pair is then created using the original
+query pattern, with the summary formed from the head of the mapping
+and the selected subgoal.
+
+In order to use the computation rule of prioritised resolution in the
+termination test, we augment the original generation procedure
+presented by~\cite{LS97} with the notion of a call set and also a
+sequence that records the previously selected literals---the ones
+already known to terminate---in the mapping which results in the
+following algorithm.
+
+\begin{definition}[Generating query-mapping pairs]
+  \label{def:5:mkqmpairs}
+  Let $C=A\If B_1,\dots,B_m$, for~$m\geq1$, be a clause and~$Q$ a
+  query pattern for the predicate of~$A$.  Furthermore, let~$\CSet$ be
+  a call set and~$S$ some (possibly empty) sequence of unique indices
+  from~$\set{1,\dots,m}$.  A query-mapping pair is created as follows:
+  \begin{enumerate}  \setlength\itemsep{0ex}
+  \item Let~$M$ be the mapping for~$C$.
+  \item Merge~$Q$ and~$A$ according to~Definition~\ref{def:5:merge}.
+  \item For each~$i\in S$, in turn:
+    \begin{enumerate} \setlength\itemsep{0ex}
+    \item select a constraint for the predicate of~$B_i$ and merge it
+      with~$B_i$ in~$M$ according to~Definition~\ref{def:5:merge};
+    \item infer new arcs according to
+      Definition~\ref{def:5:inferarcs};
+    \item select a subsuming instantiation pattern for~$B_i$ and
+      blacken the nodes of~$B_i$ accordingly; and
+    \item infer new black nodes according to
+      Definition~\ref{def:5:inferinst}.
+    \end{enumerate}
+  \item Let~$B_j$ be the first subgoal in~$M$ such that $1\leq j\leq
+    m\wedge j\notin S$ and the instantiation pattern of~$B_j$ is
+    in~$\CSet$. Add~$j$ to the end of~$S$.
+  \end{enumerate}
+  A query-mapping pair is then generated with the query pattern~$Q$
+  and the summary of~$M$ having~$B_j$ as its range.
+\end{definition}
+
+The important aspect of the method above is the sequence of indices
+that corresponds to the order in which literals are selected for
+resolution in the actual SLD-tree.  Once a new query-mapping pair is
+created using the method of Definition~\ref{def:5:mkqmpairs}, the
+query pattern of its range is used to construct more pairs in the same
+way.  Through a process of~\emph{composition} of query-mapping pairs,
+defined shortly, the exploration of every branch in the actual
+SLD-tree is simulated.  It is this process of composing all
+query-mapping pairs that determines whether a subgoal terminates.  If
+composition implies that a subgoal does indeed terminate, then its
+index is added to the sequence of previously selected subgoals and the
+whole procedure repeats.
+
+Thus, a generated query-mapping pair is composed with all appropriate
+pairs already discovered, and the composition of two pairs summarises
+that portion of a derivation in the actual SLD-tree by producing a new
+pair whose domain and range correspond to the first and last literals
+in the derivation.  The essential importance of composition is that it
+elucidates the size relationships between the arguments of the first
+and last literals.  We define the composition of query-mapping pairs
+next.
+
+\begin{definition}[Composition of query-mapping pairs]
+  \label{def:5:composeqm}
+  Let~$S=(P,F)$ and~$T=(Q,H)$ be query-mapping pairs.  If the range
+  of~$F$ and~$Q$ are identical, then the~\emph{composition} of~$S$
+  and~$T$ is a new query-mapping pair~$(P,K)$ obtained as follows.  A
+  new mapping~$K'$ is formed from~$F$ and~$H$ by merging the range
+  of~$F$ with the domain of~$H$, according to
+  Definition~\ref{def:5:merge}.  Finally, $K$ is the summary mapping
+  of~$K'$.
+\end{definition}
+\hyperrefskipvspace
+\begin{example}
+  In diagrams, the query pattern of a query-mapping pair is enclosed
+  in parentheses.  The composition of the query-mapping pair
+  \begin{gather*}
+    \begin{qp}
+      \xymatrix  @W=1em @C=5em {
+        reverse & {\node(w){}} & {\node(w){}}
+        }
+    \end{qp}\\
+    \begin{mapping}
+      \xymatrix @W=1em @C=5em {
+        reverse & {\node(w){}} \ar [d]  & {\node(w){}}\ar@{-} [dr] \\
+        append  & {\node(w){}} & {\node(w){}} & {\node(w){}}
+        }
+    \end{mapping}
+  \end{gather*}
+  and
+  \begin{gather*}
+    \begin{qp}
+      \xymatrix  @W=1em @C=5em {
+        append & {\node(w){}} & {\node(w){}} & {\node(w){}}
+        }
+    \end{qp}\\
+    \begin{mapping}
+      \xymatrix @W=1em @C=5em {
+        append & {\node(w){}} \ar [d]
+        & {\node(w){}} \ar@{-} [d] 
+        & {\node(w){}} \ar [d] \\
+        append & {\node(w){}}
+        & {\node(w){}}
+        & {\node(w){}}
+        }
+    \end{mapping}
+  \end{gather*}
+  is the new query-mapping pair
+  \begin{gather}
+    \begin{qp}
+      \xymatrix  @W=1em @C=5em {
+        reverse & {\node(w){}} & {\node(w){}}
+        }
+    \end{qp}\notag\\
+    \begin{mapping}
+      \label{mapping:5:qmrev}
+      \xymatrix  @W=1em @C=5em {
+        reverse & {\node(w){}} \ar @{.>}[d]  & {\node(w){}}\ar @{.>}[dr] \\
+        append  & {\node(w){}} & {\node(w){}} & {\node(w){}}
+        }
+    \end{mapping}
+  \end{gather}
+  The dotted arcs in~(\ref{mapping:5:qmrev}) follow from the
+  composition but are deleted from the query-mapping pair as they do
+  not connect black nodes (Definition~\ref{def:5:summary}).
+\end{example}
+
+As mentioned earlier, the crux of the termination test is the
+generation of all possible query-mapping pairs for a query pattern.
+The composition of these pairs corresponds to the exploration of every
+branch in the actual SLD-tree.  This process ends with pairs that have
+an identical range and domain which correspond to recursive calls in
+the actual derivation.  For each recursive pair, we must ensure that
+the call in the range is strictly smaller than the call in the domain.
+We do so by creating a `circular variant' for each recursive pair
+which indicates whether any of its arguments have decreased in size.
+
+\begin{definition}[Circular variant]
+  \label{def:5:variant}
+  Let~$S=(P,H)$ be a query-mapping pair such that~$P$ and the query
+  pattern of the range of~$H$ are identical.  Then~$S$ has a
+  \emph{circular variant}~$(P,H')$ where~$H'$ is obtained from~$H$ by
+  inserting a distinguished zero-weight arc, referred to as
+  a~\emph{circular arc}, between corresponding nodes in the range and
+  domain of~$H$.
+\end{definition}
+\hyperrefskipvspace
+\begin{example}
+  Given the query-mapping pair
+  \begin{gather*}
+    \begin{qp}
+      \xymatrix  @W=1em @C=5em {
+        reverse & {\node(b){}} & {\node(w){}}
+        }
+    \end{qp}\\
+    \begin{mapping}
+      \xymatrix  @W=1em @C=5em {
+        reverse & {\node(b){}} \ar [d]  & {\node(w){}}\ar@{-} [d] \\
+        reverse & {\node(b){}}          & {\node(w){}}
+        }
+    \end{mapping}
+  \end{gather*}
+  the circular variant of this pair is
+  \begin{gather*}
+    \begin{qp}
+      \xymatrix  @W=1em @C=5em {
+        reverse & {\node(b){}} & {\node(w){}}
+        }
+    \end{qp}\\
+    \begin{mapping}
+      \xymatrix @W=1em @C=5em {
+        reverse & {\node(b){}} \ar [d] \ar @/_/ @{.} [d]  
+                & {\node(w){}} \ar @{-} [d] \ar @/^/ @{.} [d] \\
+        reverse & {\node(b){}}          
+                & {\node(w){}}
+        }
+    \end{mapping}
+  \end{gather*}
+  where the circular edges are dotted.  
+\end{example}
+
+The main technical component of the termination test is to determine
+that, for each circular variant derived for the program, it contains
+at least one forward positive cycle, the existence of which indicates
+a decrease in the size of the recursive call.
+
+\begin{definition}[Forward positive cycle]
+  Let~$S=(P,H)$ be the circular variant of some query-mapping pair.
+  Then~$S$ has a~\emph{forward positive cycle} if~$H$ has a positive
+  cycle such that each circular edge in the cycle is traversed from a
+  node in the range to a node in the domain of~$H$. 
+\end{definition}
+
+The observation that each circular variant should possess at least one
+forward positive cycle corresponds to the SLD-tree having no infinite
+branches.  The following theorem, due to~\cite{S91}, establishes this
+result.
+
+\begin{theorem}
+  \label{theorem:5:ta}
+  Let $P$ be a program, $H$ a goal, and~$S$ the set of all
+  query-mapping pairs associated with the SLD-tree of~$P\cup\set{G}$.
+  If all circular variants of the query-mapping pairs in~$S$ have a
+  forward positive cycle, then the SLD-tree for~$P\cup\set{G}$ is
+  finite.
+\end{theorem}
+\begin{proof}
+  Suppose that every circular variant has a forward positive cycle,
+  but there is an infinite branch in the SLD-tree for~$P\cup\set{G}$.
+  Then there must be an infinite sequence of selected
+  literals~$A_1,A_2,\dots,A_i,\dots,$ along this infinite branch.  For
+  each~$i\geq1$, the head of some program clause is unified
+  with~$A_i$, and~$A_{i+1}$ is one of the subgoals of the clause
+  (guaranteed by the computation rule).  Let~$M_i$ be the mapping
+  formed with~$A_i$ as its head.  Then there is an infinite sequence
+  of mappings~$M_1,M_2,\dots,M_i,\dots,$ corresponding to the infinite
+  sequence of selected literals.
+  
+  We can define an infinite sequence of query-mapping
+  pairs~$T_1,T_2,\dots,T_i,\dots$, as follows.  For~$i=1$,
+  $T_1=(Q_1,H_1)$, where~$Q_1$ is the initial query pattern and~$H_1$
+  is the summary of~$M_1$.  For~$i>1$, $S_i=(Q_i,H_i)$ where~$Q_i$ is
+  the query pattern of the range of~$M_{i-1}$ and~$H_i$ is the summary
+  of~$M_i$.  Observe that each~$T_i\in S$ and, for each~$j>i$, the
+  composition of the query-mapping pairs~$T_i,T_{i+1},\dots,T_j$ is
+  also in~$S$.  Now, since~$S$ is finite---any program can only have a
+  finite number of query-mapping pairs---at least one query-mapping
+  pair in~$T_1,T_2,\dots,T_i,\dots$, call it~$T$, must appear an
+  infinite number of times in sequence.  $T$ is clearly a recursive
+  query-mapping pair and, moreover, $T$ must have a circular variant
+  that contains a forward positive cycle.  In this infinite
+  composition of~$T$, there exists a positive cycle showing that at
+  least one argument of~$T$ must strictly decrease at each step.  By
+  induction, there are infinitely many subgoals in the composition
+  of~$T$, such that as we go from one to the next, the symbolic norm
+  of at least one argument position become strictly smaller.  This
+  contradicts the well-foundeded property of the ordering on argument
+  size, dictating that such an infinite composition cannot exist.
+  This contradiction proves the theorem.
+\end{proof}
+
+At this point, all the machinery necessary to describe termination
+analysis for arbitrary literals has been introduced.  An
+implementation of termination analysis can be found in
+Appendix~\ref{app:C} which provides a detailed view of all the
+important algorithms of this section.  In the next section, we draw
+together the material of the current section by presenting a rigorous
+application of termination analysis to the motivating example given at
+the beginning of the chapter.
+
+
+
+\subsection{A formal example of termination analysis}
+
+Termination analysis attempts to determine whether a particular
+instantiation pattern of a predicate, with respect to some norm,
+terminates.  In this section, the example of
+Section~\ref{section:5:ta} is revisited, giving a formal termination
+analysis of the query
+\begin{prolog}
+# :- sublist X (a:b:c:nil). 
+\end{prolog}
+We use the term-size norm and prioritised fair SLD-resolution in the
+example.  The instantiation pattern of this query, with respect to the
+term-size norm, is~\literal{sublist nie ie} which corresponds to the
+query pattern~\literal{sublist \node(w){} \node(b){}}.
+
+Termination analysis proceeds by approximating the SLD-tree of
+Figure~\ref{fig:5:sublist} for the query pattern.  Earlier, we noted
+that constraint analysis is an optional component of termination
+analysis and, for simplicity, let us ignore the use of constraints in
+the current example.  The first resolution step involves the
+construction of the mapping for the query pattern and the subsequent
+generation of a query-mapping pair according to
+Definition~\ref{def:5:mkqmpairs}.  The following mapping is
+constructed by merging the query pattern with the head of the mapping
+for~\literal{sublist} and inferring new bindings, according to
+Definition~\ref{def:5:inferinst}:
+\begin{gather}
+  \label{mapping:5:sublist}
+  \begin{mapping}
+    \xymatrix  @W=1em @C=5em {
+      sublist & {\node(w){X}} \ar@{-} [dr] & {\node(b){Y}}\ar@{-} [ddr] \\
+      append  & {\node(w){U}} & {\node(w){X}} & {\node(w){V}}\ar@{-} [dll]\\
+      append  & {\node(w){V}} & {\node(w){W}} & {\node(b){Y}}}
+  \end{mapping}
+\end{gather}
+To construct the query-mapping pair, the subgoal in the body
+of~(\ref{mapping:5:sublist}) selected by prioritised resolution must
+be identified.  To do so, a call set of instantiation patterns is
+necessary.
+
+Therefore, it is advantageous to perform termination analysis
+following the topological ordering of the predicate dependency graph
+of the program.  By doing so, each predicate in the body of a clause
+will have been previously analysed (other than those in the same
+strongly connected component of the dependency graph).  In the current
+example, the call set will contain the instantation
+pattern~\literal{append nie nie ie} since it terminates.  Let us
+demonstrate why this is so.  The query pattern corresponding to the
+instantiation pattern is
+\begin{gather}
+  \label{qp:5:append}
+  \begin{mapping}
+    \xymatrix @W=1em @C=5em {
+      append & {\node(w){}} & {\node(w){}} & {\node(b){}}
+      }
+  \end{mapping}
+\end{gather}
+Again, the first task is to construct the mapping
+for~\literal{append} and merge it with~(\ref{qp:5:append}):
+\begin{gather*}
+  \label{mapping:5:append}
+  \begin{mapping}
+    \xymatrix  @W=1em @C=5em {
+      append & {\node(w){A:X}} \ar [d]^{2+A}
+             & {\node(w){Y}}   \ar @{-} [d]   
+             & {\node(b){A:Z}} \ar [d]^{2+A} \\
+      append & {\node(w){X}}   & {\node(w){Y}} & {\node(b){Z}}
+      }
+  \end{mapping}
+\end{gather*}
+Since there is only one subgoal in the body of the mapping, the only 
+query-mapping pair is the following one:
+\begin{gather}
+  \begin{qp}
+    \xymatrix @W=1em @C=5em {
+      append & {\node(w){}} & {\node(w){}} & {\node(b){}}
+      }
+  \end{qp}\notag\\
+  \begin{mapping}
+    \label{qmpair:5:append}
+    \xymatrix  @W=1em @C=5em {
+      append & {\node(w){}}
+             & {\node(w){}} \ar @{-} [d]   
+             & {\node(b){}} \ar [d] \\
+      append & {\node(w){}}   & {\node(w){}} & {\node(b){}}
+      }
+  \end{mapping}
+\end{gather}
+For each new query-mapping pair constructed, its circular variant (if
+it exists) is checked for at least one forward positive cycle
+(Definition~\ref{def:5:variant}).  The pair~(\ref{qmpair:5:append})
+does indeed have a circular variant that contains a forward positive
+cycle.  Query-mapping pairs with a circular variant are terminal in
+the generation of other pairs and so the pair~(\ref{qmpair:5:append})
+is sufficient to determine that all query patterns~(\ref{qp:5:append})
+terminate with respect to the term-size norm.
+
+So, mapping~(\ref{mapping:5:sublist}) is revisited with the knowledge
+that its second subgoal terminates.  At this point, the results of
+instantiation analysis are used to decide which arguments of the
+second subgoal have become instantiated enough after the successful
+resolution.  The applicable instantiation patterns are those
+of~(\ref{set:5:app1}), from Section~\ref{section:5:ia}.  Since the
+third argument of the second subgoal is instantiated, the only
+subsuming instantiation pattern (Definition~\ref{def:5:subsume})
+is~\literal{append ie ie ie}.  The arguments of the second subgoal
+in~(\ref{mapping:5:sublist}) are instantatiated appropriately and,
+after inferring new bindings, results in the mapping:
+\begin{gather*}
+  \begin{mapping}
+    \xymatrix  @W=1em @C=5em {
+      sublist & {\node(w){X}} \ar@{-} [dr] & {\node(b){Y}}\ar@{-} [ddr] \\
+      append  & {\node(w){U}} & {\node(w){X}} & {\node(b){V}}\ar@{-} [dll]\\
+      append  & {\node(b){V}} & {\node(b){W}} & {\node(b){Y}}}
+  \end{mapping}
+\end{gather*}
+This time, the first subgoal must be selected for resolution since it
+is the only unconsidered one.  The instantiation pattern for this
+subgoal is the same as before which is known to terminate.  Therefore,
+termination is shown for the initial query using prioritised
+resolution with respect to the term-size norm.  
+
+
+
+\section{Higher-order predicates in termination analysis}
+\label{section:5:extensions}
+
+Higher-order predicates are a pervasive component of compositional
+programs.  However, the original termination analysis introduced
+by~\cite{LS97} ignored the possibility of higher-order predicates
+appearing in programs.  In this section, we show how to extend that
+termination analysis to cope with higher-order predicates; the
+modification is conceptually straightforward although it increases the
+complexity of an actual implementation of prioritised resolution.  (An
+implementation of prioritised resolution that includes termination
+analysis for programs that may contain higher-order predicates can be
+obtained from the author.)
+
+Let us illustrate the main difficulties of dealing with higher-order
+predicates in termination analysis using the following example.
+Consider the following parsing combinators from
+Section~\ref{section:1:parsing}:
+\begin{prolog}
+eq A A :- .
+satisfy P (A:X) V Y :- P A, succeed A X V Y .
+literal A X V Y :- satisfy (eq A) X V Y .
+\end{prolog}
+The clause for~\literal{satisfy} has the corresponding mapping
+\begin{equation}
+  \label{mapping:5:satisfy}
+  \begin{gathered}
+    \xymatrix  @W=1em @C=5em {
+      satisfy
+      & {\node(w){P}}
+      & {\node(w){A:X}} \ar [dd]^{2+A} \ar [ddl]^{2+X} \ar [dl]_{2+X}
+      & {\node(w){V}}\ar @{-} [dd]
+      & {\node(w){Y}}\ar @{-} [dd]\\
+      P
+      & {\node(w){A}}\ar @{-} [d]
+      & 
+      & 
+      & \\
+      succeed
+      & {\node(w){A}} 
+      & {\node(w){X}} 
+      & {\node(w){V}} 
+      & {\node(w){Y}}
+      }
+  \end{gathered}
+\end{equation}
+The variable~\literal{P} in mapping~(\ref{mapping:5:satisfy}) occurs
+as the `name' of a predicate and, in order to determine whether calls
+to~\literal{satisfy} terminate, the actual binding of~\literal{P} must
+be known.  Consequently, termination analysis can only be performed on
+the unique `first-order instance' of a higher-order predicate, i.e.,
+where each higher-order variable is bound to a first-order term.  For
+example, in the~\literal{literal} parser above, suppose we wish to
+discover whether the query 
+pattern~\literal{literal \node(b){} \node(b){} \node(w){} \node(w){}} 
+terminates.  The analysis of this pattern relies on the termination of
+\literal{satisfy (eq \node(b){}) \node(b){} \node(w){} \node(w){}}
+which, in turn, requires termination of the goal
+\literal{\# :- eq \node(b){} \node(b){}, succeed \node(b){} \node(b){} \node(w){} \node(w){}},
+that consists solely of first-order predicates.  Thus, the termination
+analysis of~\literal{literal} is possible because the instance
+of~\literal{satisfy} in the body of the clause for~\literal{literal}
+is a first-order instance.
+
+The implication of the above result on the programming language is
+that queries may not contain unbound higher-order variables.  So far,
+however, the inability to evaluate such queries has not yet proved to
+be a significant restriction to the style of compositional programming
+presented in this thesis; for example, the programs presented
+throughout the thesis have made no use of such a facility.
+Nevertheless, it may be the case that the ability to determine the
+values of higher-order variables could prove to be valuable in some
+alternative notion of compositionality than the one advocated in this
+thesis.  Of course, any such compositional language would need to
+adopt higher-order unification in its evaluation mechanism, as is the
+case with~\lprolog~\cite{NM88}.  In such a case, though, it is
+difficult to see how termination analysis could be adapted to operate
+on goals that contain unbound higher-order variables.  Integrating
+higher-order unification and prioritised resolution could, therefore,
+present an interesting area of future work; we remark further on this
+point in Section~\ref{section:7:further}.
+
+The implementation of prioritised resolution presented in
+Appendix~\ref{app:C} ignores the possibility of programs containing
+higher-order predicates, solely for reasons of simplicity.
+Fortunately, extending the implementation to cope with higher-order
+predicates, mainly affects the construction of the program's predicate
+dependency graph.  In effect, a top-down process of partial evaluation
+is necessary to instantiate each higher-order variable in the
+first-order instance of a higher-order predicate.  The main
+complication in the partial evaluation is determining for each
+predicate which of its arguments are higher-order and, therefore,
+require instantiation.  A primitive typing mechanism, hidden from the
+programmer in the internals of the language, is sufficient for this
+purpose.  Alternatively, a strong type system could be adopted for the
+language.  (The interpreter referred to at the beginning of the
+section follows the latter approach.)
+
+
+
+\section{The limitations of prioritised fair SLD-resolution}
+\label{section:5:constraint}
+
+The constraint analysis of Section~\ref{section:5:ca} infers equality
+and monotonicity constraints for a program in a bottom-up style, and
+is implemented in this way in the interpreter of Appendix~C.  However,
+this approach is somewhat primitive in comparison to recent constraint
+analyses which instead solve linear inequalities between argument
+sizes of literals in a clause~\cite{CT97,SSS97}.  These new techniques
+are often able to infer a more comprehensive set of constraints for a
+program than the one of Section~\ref{section:5:ca}.  Consequently,
+without the knowledge of these extra constraints, the termination test
+of Section~\ref{section:5:ta} can find the termination proof of some
+literals impossible.  Fortunately, the results of these new constraint
+analysis can be expressed straightforwardly in our termination test
+and we discuss how to do so in this section.
+
+The constraint analysis of~\cite{CT97} is implemented using a standard
+constraint-solving library of a particular dialect of Prolog,
+called~SICStus Prolog~\cite{SICS97}.  The use of this library
+simplifies the implementation and improves the efficiency of their
+termination analysis which evolved from the test of~\cite{LS97}.  In
+order to illustrate the deficiencies of the bottom-up constraint
+analysis of Section~\ref{section:5:ca}, let us consider the following
+elementary Ruby program, familiar from Section~\ref{section:1:ruby}:
+\begin{prolog}
+id A A :- .
+par R S (pair A C) (pair B D) :- R A B, S C D.
+\end{prolog}
+Consider determining the constraints for~\literal{par id id} using the
+method of Definition~\ref{def:5:inferconst} and the term-size norm.
+Constraint analysis infers the following sole constraint
+for~\literal{id}:
+\begin{gather}
+  \label{constraint:5:id}
+  \begin{mapping}
+    \xymatrix @W=1em @C=5em {
+      id & {\node(w){}} \ar @{-} [r] & {\node(w){}}
+      }
+  \end{mapping}
+\end{gather}
+To infer constraints for~\literal{par id id}, the mapping
+corresponding to its program clause is first constructed as follows:
+\begin{gather*}
+  \begin{mapping}
+     \xymatrix  @W=1em @C=5em {
+        {\lefteqn{par~id~id}~~} 
+        & {\node(w){(pair~A~C)}} \ar [d]^{2+C} \ar @/_4ex/ [dd]_{2+A}       
+        & {\node(w){(pair~B~D)}} \ar [d]_{2+D} \ar @/^4ex/ [dd]^{2+B} \\
+        id & {\node(w){A}} 
+           & {\node(w){B}}  \\
+        id & {\node(w){C}}
+           & {\node(w){D}}
+           }
+  \end{mapping}
+\end{gather*}
+Then, each occurrence of~\literal{id} in the body of the mapping above
+is merged with the constraint~(\ref{constraint:5:id}).  The next step,
+according to Definition~\ref{def:5:inferconst}, is to infer all
+possible arcs which results in the following mapping where the
+inserted and inferred arcs are dotted for emphasis.
+\begin{gather}
+  \begin{mapping}
+    \label{mapping:5:id}
+     \xymatrix  @W=1em @C=5em {
+        {\lefteqn{par~id~id}~~} 
+        & {\node(w){(pair~A~C)}} \ar [d]^{2+C} \ar @/_4ex/ [dd]_{2+A}
+        \ar @{.>} [dr]  \ar @{.>} [ddr]
+        & {\node(w){(pair~B~D)}} \ar [d]_{2+D} \ar @/^4ex/
+        [dd]^{2+B} \ar @{.>} [dl] \ar @{.>} [ddl] \\
+        id & {\node(w){A}} \ar @{.} [r]
+           & {\node(w){B}}\\
+        id & {\node(w){C}} \ar @{.} [r]
+           & {\node(w){D}}
+           }
+  \end{mapping}
+\end{gather}
+As there is no constraint in the head of the mapping, no constraint
+can be inferred for~\literal{par id id}.
+
+An arc cannot be inferred between the arguments of the head since the
+path between the nodes labelled~\literal{(pair~A~C)}, \literal{A},
+\literal{B}, and~\literal{(pair~B~D)} has weight~$(2+C)+0-(2+D)=C-D$.
+Since~$C-D$ does not have all non-negative coefficients, a constraint
+cannot be inferred.  However, the constraint between the
+second~\literal{id} subgoal in~(\ref{mapping:5:id}) explicitly states
+that~$C=D$.  Using this information would allow the weight of the path
+above to be simplified to~$0$ and permit the inference of an equality
+constraint between the arguments in the head of the mapping.  On the
+other hand, the constraint analysis of~\cite{CT97} is able to infer
+constraints of this nature and, as we shall see in the following
+chapter, the inability to infer constraints like the one above can
+result in poor efficiency behaviour of prioritised resolution.  The
+actual integration of alternative constraint analyses into our
+termination test has yet to be conducted and forms a desirable area of
+future work, as discussed in Section~\ref{section:7:further}.
+
+
+
+\section{Summary}
+
+In this chapter, we introduced prioritised fair SLD-resolution to
+recover the desirable property of fair SLD-resolution, lost by fair
+OLDT-resolution, which ensures the termination of a query whenever any
+other resolution strategy would terminate for it.  Furthermore,
+prioritised resolution aimed to improve the efficiency of executing
+compositional programs over that of fair SLD-resolution by
+prioritising the selection of literals in a goal according to whether
+their resolution terminates.  Prioritised resolution also offers
+advantages over coroutining computation rules: firstly, the
+construction of the call set for a program in prioritised resolution
+is less heuristically based; and, secondly, prioritised resolution
+permits the prediction of whether a particular query will execute
+efficiently based on whether it can be proved to terminate.
+
+We reviewed the definition of norm functions which we subsequently
+used to construct the members of the call set for prioritised
+resolution, namely instantiation patterns.  We then formalised the
+novel computation strategy of prioritised fair SLD-resolution,
+followed by the presentation of an algorithm which automatically
+generates the call set for the prioritised resolution of a program.  A
+pivotal component of this algorithm is automatic termination analysis
+which we use to determine whether the resolution of a literal
+terminates.  We reviewed an existing termination analysis~\cite{LS97}
+and extended it to determine termination of programs with respect to
+the computation rule of prioritised resolution, rather than the
+left-to-right one.  Furthermore, we extended that termination analysis
+to test termination for programs that may contain occurrences of
+higher-order predicates, which was neglected in the original
+presentation by~\cite{LS97}.
+
+The termination test presented in this chapter, however, contains a
+limitation that affects the performance of prioritised resolution when
+executing some compositional programs.  The problem is caused by the
+particular incarnation of constraint analysis used since it is unable
+to infer all the constraints necessary to prove the termination of key
+predicates.  However, alternative constraint analyses have recently
+been developed~\cite{CT97,SSS97} which are able to infer the missing
+constraints.  The termination test of this chapter is amenable for use
+with these new constraint analyses and their integration would result
+in better performance of prioritised resolution.
+

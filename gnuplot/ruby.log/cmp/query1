@@ -1,0 +1,16 @@
+cmp X (pair 0 50) .
+
+cmp X (pair 0 100) .
+
+cmp X (pair 0 150) .
+
+cmp X (pair 0 200) .
+
+cmp X (pair 50 0) .
+
+cmp X (pair 100 0) .
+
+cmp X (pair 150 0) .
+
+cmp X (pair 200 0) .
+

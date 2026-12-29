@@ -1,0 +1,22 @@
+isort1 X nil .
+
+isort1 X (9:nil) .
+
+isort1 X (8:9:nil) .
+
+isort1 X (7:8:9:nil) .
+
+isort1 X (6:7:8:9:nil) .
+
+isort1 X (5:6:7:8:9:nil) .
+
+isort1 X (4:5:6:7:8:9:nil) .
+
+
+isort X nil .
+isort X (9:nil) .
+isort X (8:9:nil) .
+isort X (7:8:9:nil) .
+isort X (6:7:8:9:nil) .
+isort X (5:6:7:8:9:nil) .
+isort X (4:5:6:7:8:9:nil) .

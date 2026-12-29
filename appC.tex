@@ -1,0 +1,1112 @@
+
+\chapter{Implementing prioritised fair SLD-resolution}
+\label{app:C}
+%@+     % This is a special indication to camlgrind.  Do not delete!
+
+In this appendix, we present an implemention of prioritised fair
+SLD-resolution.  The implementation is intricate owing to the plethora
+of graph algorithms used and, therefore, it is instructive to present
+the actual algorithms in full.  A similar structure to that of
+Chapter~\ref{chapter:5} is followed by first introducing symbolic
+norms and then implementing instantiation analysis.  Following this,
+the pivotal data structure of a graph is given from which the
+definition of a mapping is obtained.  Next, constraint analysis is
+implemented followed by the construction of query-mapping pairs.
+After all these components are in place, the implementation of the
+termination test ends the appendix.
+
+
+
+\section{Symbolic norms}
+
+A symbolic norm is a polynomial expression comprising an integer
+constant and a number of variables with integer coefficients.  The
+size of a symbolic norm for a term is proportional to the number of
+distinct variables in that term.  Since the number of distinct
+variables in a term is likely to be small, a symbolic norm is
+implemented as an association list of variable/coefficient pairs.  A
+variable is a string and a coefficient is an integer.  The type
+definition is as follows.
+\begin{caml}
+%<programs/chap5/norm_type.ml
+\end{caml}
+The empty string is conveniently associated with the constant term
+since the empty variable cannot occur in a program.  For example, the
+symbolic norm~$2+X+3Y$ corresponds to the Caml association 
+list@[ ("",2) ; ("X",1) ; ("Y",3) ]@.
+
+The data type invariant of a symbolic norm is that pairs with a zero
+coefficient do no appear in the association list and each variable in
+the domain of the list occurs in only one pair.  Consequently, the
+empty association list represents the symbolic norm~0.  Since they are
+used regularly during the construction of arcs in a mapping,
+definitions of the symbolic norms~0 and~1 are given below to allow the
+abstraction over their actual representation.
+\begin{caml}
+%<programs/chap5/norm_constants.ml
+\end{caml}
+
+When traversing a path in a mapping, a common operation is to sum or
+subtract the symbolic norms of each node in the path.  These simple
+arithmetic operations are implemented by the 
+function@combine_norms : (int -> int -> int) -> symbolic_norm ->@
+\breakcode@symbolic_norm -> symbolic_norm@.  The first argument
+to@combine_norms@, which may be@prefix +@ or@prefix -@, allows the
+respective addition or subtraction of its two arguments.
+The data type invariant for symbolic norms is enforced
+by@combine_norms@ such that each string occurs in only one pair in the
+list and that zero-valued associations are deleted.
+\begin{caml}
+%<programs/chap5/combine_norms.ml
+\end{caml}
+For reasons of efficiency, references play a crucial role
+in@combine_norms@ to update a variable's coefficient without
+alteration to the structure of the list.  The final step is to remove
+association pairs with zero coefficients from the list.  Both of these
+steps ensure the data type invariant is maintained.
+
+The function@mk_norm : string * int list -> symbolic_norm@ converts a
+list of variable/integer pairs to a symbolic norm.  Although
+association lists are likely to be a reasonably efficient
+representation of symbolic norms, the provision of@mk_norm@
+facilitates the abstraction over the actual representation of symbolic
+norms.  For example, an alternative association representation, like a
+hash table, could be adopted later to improve efficiency.
+\begin{caml}
+%<programs/chap5/mk_norm.ml
+\end{caml}
+The call to@combine_norms@ in the body of@mk_norm@ ensures that the
+data type invariant is satisfied for the newly created symbolic norm.
+
+Common operations on a symbolic norm are those that test whether it is
+zero, positive, negative, or an integer constant, each of
+type@symbolic_norm -> bool@.  The following functions provide this
+information:
+\begin{caml}
+%<programs/chap5/norm_compare.ml
+\end{caml}
+The functions above break the data abstraction for symbolic norms
+since equality is most efficiently defined in terms of the actual
+structure of the association list.  Also, let us mention in passing
+that the comparisons made by@cmp_norm@ are likely to be reasonably
+efficient since the Caml logical operators@`&&'@ and~@`||'@, used in
+the definitions of the library functions@for_all@ and@exists@, are
+non-strict.
+
+Recall from Definition~\ref{def:5:norms} that a~\emph{norm} is a
+function mapping terms to symbolic norms which corresponds to the
+following type synonym:
+%[
+type norm == term -> symbolic_norm ;;
+%]
+The function@termsize_norm : norm@ calculates the term-size norm, from
+Example~\ref{ex:5:termsize}, for a given term.  Recall that the
+term-size norm associates a value to each constructor equal to the
+number of arguments it has; for an arbitrary term, the number of its
+arguments can be determined from its `spine' representation which is
+obtained using the function@spine : term -> term list@:
+%[
+let rec spine = function
+  App (f,g) -> spine f @ [g]
+| f -> [f] ;;
+%]
+The definition of@termsize_norm@ is as follows:
+\begin{caml}
+%<programs/chap5/termsize_norm.ml
+\end{caml}
+
+The function@ie : norm -> term -> bool@ takes a symbolic norm and a
+term, and determines whether the term is instantiated enough with
+respect to the norm.  From Definition~\ref{def:5:ie}, a term is
+instantiated enough if its norm is an integer:
+\begin{caml}
+%<programs/chap5/ie.ml
+\end{caml}
+The functions above capture the main operations on norms that are used
+in the remainder of the section.  Next, an implementation of
+instantiation analysis is presented.
+
+
+
+\section{Instantiation analysis}
+\label{app:5:ia}
+
+The programs of this section are introduced following the notation of
+its counterpart, Section~\ref{section:5:ia}.  Before giving an
+implementation of the abstraction function~$\alpha$ for terms,
+necessary type definitions are given to describe the abstract forms of
+terms and clauses.  The first of these is instantiation patterns
+(Definition~\ref{def:5:ips}) which essentially provide an account of
+whether or not each argument in a term is instantiated enough.
+%[
+type instantiation_pattern == bool list;;
+%]
+The value@true@ corresponds to an argument being instantiated enough,
+i.e., the special term~$ie$, and@false@ otherwise, i.e., the special
+term~$nie$.  Given two instantiation patterns, a useful operation is
+to determine whether the first pattern subsumes the second, given in
+Definition~\ref{def:5:subsume}.  The implementation 
+of@subsumes : instantiation_pattern ->@
+\breakcode@instantation_pattern -> bool@ is as follows:
+\begin{caml}
+%<programs/chap5/subsumes.ml
+\end{caml}
+This function is used frequently in the implementation of termination
+analysis.
+
+An abstract form of a literal, with respect to some norm, is
+implemented as a tuple whose first component is the predicate name and
+whose second is the instantiation pattern of its arguments.
+\begin{caml}
+%<programs/chap5/abs_term.ml
+\end{caml}
+Therefore, the tokens@ie@ and@nie@ from Definition~\ref{def:5:alpha}
+are replaced by@true@ and@false@, respectively.  The abstraction
+function~$\alpha$ for terms is implemented 
+by@alpha : norm ->@ 
+\breakcode@term -> abs_term@ which takes a norm and a
+literal, and converts the literal into its abstract form by
+applying the function@ie@ to each of its arguments.  The
+spine representation of the literal provides a simple method of
+accessing each argument.
+\begin{caml}
+%<programs/chap5/alpha.ml
+\end{caml}
+
+The instantiation analysis of a predicate proceeds by generating every
+special instance of its program clauses.  For a clause that
+contains~$n$ distinct variables, recall from
+Section~\ref{section:5:ia} that~$2^n$ instances of the clause are
+constructed by either substituting each variable with the special
+token~\literal{ie} or by leaving the variable unchanged.  The
+function@instances : clause -> clause list@ builds a list of~$2^n$
+substitutions that performs this task; we use the special constant
+term@Const "_ie_"@ (that cannot occur naturally in the program) to
+represent the abstract token~\literal{ie}.  After creation of the list
+of substitutions, each one is applied over the original clause to
+create the abstract clauses.  The definition of@instances@ is given
+below.
+\begin{caml}
+%<programs/chap5/instances.ml
+\end{caml}
+
+So,@instances@ is used to create the special instances of a clause
+and, according to Section~\ref{section:5:ia}, each instance is
+transformed into an abstract clause by applying@alpha@ to each literal
+in it.  The type of an abstract clause is
+\begin{caml}
+%<programs/chap5/abs_clause.ml
+\end{caml}
+The function@abstract_cl : clause -> abs_clause@ takes a clause and
+transforms it into its abstract form, as follows:
+\begin{caml}
+%<programs/chap5/abstract_cl.ml
+\end{caml}
+The following example demonstrates how the above programs correspond
+to Example~\ref{ex:5:ia}.
+
+\begin{example}
+  Suppose the following instance of the second program clause
+  of~\literal{append} has been created by the function@instances@.
+\begin{prolog}
+append (A:ie) ie (A:ie) :- append ie ie ie.
+\end{prolog}
+  The abstract clause for this instance is obtained by an application
+  of@abstract_cl@ producing
+\begin{prolog}
+append nie ie nie :- append ie ie ie.
+\end{prolog}
+  That is,@( ("append", [false; true; false]),  [("append", [true; true; true])] )@
+  in the Caml-light implementation where the boolean values@true@
+  and@false@ correpond to the special tokens~\literal{ie}
+  and~\literal{nie}, respectively.
+\end{example}
+
+Instantiation analysis is a bottom-up process that examines the
+literals in the body of a clause in order to infer instantiation
+patterns for its head.  Therefore, when analysing a given predicate,
+it is advantageous to perform instantiation analysis first on the
+predicates that preceed it in the topological ordering of the
+predicate dependency graph of the program.  By doing so, each
+predicate in the body of a clause can be assumed to have been
+previously analysed.  The definition of dependency analysis is omitted
+and we assume that instantiation analysis is performed according to
+this order.
+
+During the instantiation analysis, the instantiation patterns inferred
+so far for a predicate are constantly accessed.  For reasons of
+efficiency, this information is recorded in a hash table that takes
+predicates to their inferred instantiation patterns.  Indeed, a
+substantial quantity of information will be inferred for each
+predicate during the course of termination analysis.  So, rather than
+maintaining multiple incarnations of such tables, a single hash table
+is generalised to record all of a predicate's pertinent information.
+The following type definition stores this information:
+%[
+type predicate_data =
+   { mutable ips : instantiation_pattern list;
+   } ;;
+%]
+The field@ips@ records the instantiation patterns determined for a
+predicate by instantiation analaysis.
+
+The hash table@predicate_database : (string, predicate_data) hashtbl__t@,
+whose definition is given below, maps predicates to their associated
+data:
+\begin{caml}
+%<programs/chap5/predicate_database.ml
+\end{caml}
+The value~997 denotes the initial size of the hash table.  The
+accessor functions for this table are
+\begin{caml}
+%<programs/chap5/ips_access.ml
+\end{caml}
+The@predicate_data@ type will be enhanced with extra fields as the need
+arises later in the section.
+
+Instantiation analysis first analyses the facts of a predicate---a
+fact contains no literals in its body---to determine the initial
+bottom-up instantiation patterns.  Therefore, a predicate's abstract
+clauses are seperated into facts and the remaining clauses.  The
+function@facts_cls : abs_clause list -> abs_clause list * abs_clause list@ 
+performs this task:
+\begin{caml}
+%<programs/chap5/facts_cls.ml
+\end{caml}
+
+Given an abstract clause, the instantiation pattern of its head is
+inferred only if the pattern of each literal in its body has already
+been inferred.  The function@analyse :@
+\breakcode@abs_clause -> instantiation_pattern list@ takes a clause
+and returns the singleton list containing the instantiation pattern of
+its head if appropriate, otherwise it returns the empty list.
+\begin{caml}
+%<programs/chap5/analyse.ml
+\end{caml}
+
+The function@instantiation_analysis : norm -> string -> unit@
+takes a norm and the name of a predicate, and performs instantiation
+analysis of the predicate.  The side effect of@instantiation_analysis@
+is to update the global hash table@predicate_database@ with the computed
+instantiation patterns.
+\begin{caml}
+%<programs/chap5/instantiation_analysis.ml
+\end{caml}
+The instantiation patterns inferred for a predicate are retrieved
+frequently, and the hash table@predicate_database@ provides constant time
+access to this information.  In the next section, the fundamental
+graph data structure, forming the backbone of termination analysis, is
+presented.
+
+
+
+\section{Graphs}
+
+The pervasive data structure in termination analysis is the mapping
+(Definition~\ref{def:5:mappings}).  The majority of the computational
+effort expended during termination analysis involves the manipulation
+of mappings.  Therefore, an efficient representation of a mapping must
+be selected, tailored to the particular requirements of termination
+analysis.  In terms of computer representation, a mapping is
+essentially a~\emph{directed weighted graph}.
+
+Abstractly, a directed, weighted graph~$G$ is a set
+of~\emph{vertices}~$V$ and a set of~\emph{arcs}~$A$ with three
+functions: $src:A->V$ and~$tgt:A->V$ that identify the source and
+target of an arc, respectively; and $wgt:A->{\sf N}$, where~{\sf N} is
+the set of natural numbers, which returns the weight of an arc.  For
+each vertex~$v\in V$, there is an associated set~$A_v\subseteq A$ such
+that~$A_v=\set{a~|~a\in A\wedge src~a=v}$.  The definition a directed,
+weighted graph can be reformulated to make explicit the connection
+between a vertex and the arcs that leave it.  Given the same~$V$
+and~$A$, the set~$\set{(v,A_v)~|~v\in V}$ of~\emph{adjacency pairs} is
+defined, each pair associating a vertex~$v$ with the arcs having~$v$
+as their source.  A graph is implemented as this set of adjacency
+pairs, using an efficient representation of the set.
+
+The type of an arc in Caml is parametrised by both the type of the
+target and the type of the weight of the arc:
+%[
+type ('a,'b) arc =
+    { tgt : 'a;
+      weight : 'b
+    } ;;
+%]
+Parametrising the data type in this manner provides the flexibility to
+adopt different representations of the target of the arc.  For
+example, the target of an arc could be a unique identifier that
+facilitated efficient table lookup of the corresponding vertex, or a
+reference to the actual location in memory of the vertex.  An arc is
+constructed by the function@mk_arc : 'a -> 'b -> ('a,'b) arc@:
+\begin{caml}
+%<programs/chap5/mk_arc.ml
+\end{caml}
+An adjacency pair is given by the type synonym
+\begin{caml}
+%<programs/chap5/adj_type.ml
+\end{caml}
+again parametrised by the types of a vertex and an arc.  The various
+components of an adjacency pair are accessed using the
+functions@adj_vertex : ('a,'b) adj -> 'a@ 
+and@adj_list:@
+\breakcode@('a,'b) adj -> 'b@, defined simply as
+\begin{caml}
+%<programs/chap5/adj_access.ml
+\end{caml}
+
+A graph is specified by 
+functions@mk_graph : ('a,'b) adj list -> ('a,'b) graph@ and its
+inverse@graph_adjs : ('a,'b) graph -> ('a,'b) adj list@ such
+that the following identity holds:
+\begin{equation}
+  \label{eq:5:graph1}
+  mk\_graph\compose graph\_adjs=id.
+\end{equation}
+The function@graph_adj : int -> ('a,'b) graph -> ('a,'b) adj@ selects
+an adjacency pair from a graph~$G$ according to the following
+specification:
+\begin{equation}
+  \label{eq:5:graph2}
+  graph\_adj~n~G = nth\_list~n~(graph\_adjs~G).
+\end{equation}
+The set of adjacency pairs is implemented as a \emph{vector}---the
+Caml terminology for an array---of such pairs:
+\begin{caml}
+%<programs/chap5/graph_type.ml
+\end{caml}
+Conveniently, the specifications of~(\ref{eq:5:graph1})
+and~(\ref{eq:5:graph2}) are easily satisfied by the following function
+definitions:
+\begin{caml}
+%<programs/chap5/mk_graph.ml
+\end{caml}
+
+The implementation of a graph as a vector suggests a refinement to the
+set of vertices~$V=\set{v_0,\dots,v_{n-1}}$ of a graph.  The following
+set is constructed that associates a unique integer~$i$ with each
+vertex in~$V$:
+\begin{equation*}
+  V'=\set{(v_i,i)~|~v_i\in V\wedge 0\leq i<n},
+\end{equation*}
+Unsurprisingly, the following equivalence is identified:
+\begin{equation}
+  \label{eq:5:vertex}
+  v_i\equiv adj\_vertex~(graph\_adj~i~G)
+\end{equation}
+Operationally, a vertex can be looked-up in constant time
+using@graph_adj@ and@adj_vertex@.  In the following section, graphs
+are used to implement mappings.
+
+
+
+\section{Mappings}
+
+Before giving the type of a mapping, let us settle on the type of a
+node.  Recall from Definition~\ref{def:5:mappings} that a node
+consists of a label (a term) and whether or not it is instantiated
+enough with respect to some norm.  From an implementation point of
+view, recording the symbolic norm of the label and the name of the
+associated predicate is useful.  The refinement to the graph data
+type, introduced in~(\ref{eq:5:vertex}), associates a unique integer
+to each vertex to facilitate their efficient lookup.  Consequently, a
+node also contains this identifier.  The type definition of a node is
+as follows:
+%[
+type node_id == int;;
+
+type node = 
+    { id : node_id;
+      name : term;
+      label : term;
+      norm : symbolic_norm;
+      mutable bound : bool
+    } ;;
+%]
+A node is constructed by the 
+function@mk_node : node_id -> term -> term -> node@, defined below.
+\begin{caml}
+%<programs/chap5/mk_node.ml
+\end{caml}
+To simplify the implementation, the term-size norm is favoured in the
+remainder of the section.  However, the use of other norms in
+termination analysis is discussed further in
+Section~\ref{section:7:further}.
+
+Abstractly, a mapping is a graph whose vertices are nodes and whose
+arcs have a norm as their weight and a node as their target.  However,
+since each node is uniquely identified according
+to~(\ref{eq:5:vertex}), the target of an arc in a mapping is the
+unique identifier of the actual node rather than the node itself:
+%[
+type mapping_arc == (node_id, symbolic_norm) arc ;;
+%]
+In addition to efficient access of vertices, using an integer
+identifier means that copying arcs becomes a matter of copying
+integers rather than nodes.
+
+Each subgoal in the body of a clause has a corresponding list of nodes
+in its mapping representation.  Specifically,
+consider a clause~\literal{A:-B_1,\dots,B_n}, for~$n\geq 1$ and
+suppose some subgoal~$B_i=f~t_1~\dots~t_m$, where~$m\geq0$, $f$ is a
+constant, and~$t_1,\dots,t_m$ are terms.  The nodes corresponding
+to~$t_1,\dots,t_m$ form the subgoal~$B_i$ in the mapping.  In the
+implementation, individual subgoals are accessed regularly to create
+query-mapping pairs, infer constraints, and so on.  However, the vector
+implementation of a graph does not provide enough structure to record
+this information.  Therefore, a mapping is augmented with a 
+list@subgoals : node list list@ such that, for some~$i$ and~$j$, the
+node corresponding to argument~$t_j$ of~$B_i$ can be obtained
+by@nth_list j (nth_list i subgoals)@.
+
+So, a mapping is a graph coupled with the list@subgoals@.  In fact,
+the type of@subgoals@ can be refined to that of lists of node
+identifiers rather than nodes themselves.  Then the type definition of
+a mapping becomes
+%[
+type mapping = 
+    { adjs : (node, mapping_arc) graph;
+      subgoals : (node_id list) list
+    } ;;
+%]
+The various parts of a mapping are accessed using the functions
+\begin{caml}
+%<programs/chap5/mapping_access.ml
+\end{caml}
+The type@subgoal@ is identified as a list of adjacency pairs which
+corresponds to a subgoal in the mapping:
+%[
+type subgoal == (node, mapping_arc) adj list ;;
+%]
+The function@mapping_subgoal : int -> mapping -> subgoal@ returns the
+appropriate subgoal in the mapping and is defined below.
+%[
+let mapping_subgoal n mapping = 
+  map (fun k -> mapping_adj k mapping) (nth_list n mapping.subgoals) ;;
+%]
+
+The function@mk_mapping : clause -> mapping@ converts a clause into
+its representation as a mapping.  The process is relatively intricate
+and we proceed towards its implementation in stages.  
+First, the adjacency pairs for each subgoal in the clause must be
+created.  The function@l2adjs : node_id -> term -> subgoal@ 
+converts a literal into a list of adjacency pairs, where each pair
+initially has an empty adjacency list.  The first argument to@l2adjs@
+is the initial identifier from which to label the successive nodes of
+the literal.  The definition of@l2adjs@ is given below.
+\begin{caml}
+%<programs/chap5/l2adjs.ml
+\end{caml}
+
+Given a clause~\literal{A:-B_1,\dots,B_n}, the next step is to
+construct the sequence of subgoals~$[A,B_1,\dots,B_n]$, converting
+each one into a list of adjacency pairs using@l2adjs@.  The
+complication is to ensure that the identifier for each node satisfies
+the invariant for a graph.  The 
+function@mk_adjs : term list -> subgoal list@ performs this
+transformation iteratively.
+\begin{caml}
+%<programs/chap5/mk_adjs.ml
+\end{caml}
+
+The adjacency list of each pair is initially empty and must be updated
+with the appropriate arcs (Definition~\ref{def:5:mappings}).  The
+function@connect : (node, mapping_arc) adj list ->@ 
+\breakcode@(node, mapping_arc) adj list@ takes the list of adjacency
+pairs, examining each one in turn, and inserts arcs into any node that
+has a comparable norm to any other node.
+\begin{caml}
+%<programs/chap5/connect.ml
+\end{caml}
+
+The function@mk_mapping : clause -> mapping@ builds a mapping by
+translating the clause into a list of subgoals, from which the
+list@subgoals@ can be obtained.  The next step is to make the graph
+from the adjacency pairs:
+\begin{caml}
+%<programs/chap5/mk_mapping.ml
+\end{caml}
+In the remainder of this section, implementations are presented for
+the various operations on mappings, like inferring new arcs and
+bindings.  Many of these operations share a similar traversal pattern
+of a mapping: each node is visited in turn and its adjacency list is
+traversed with some operation performed of the target nodes.
+Therefore, generic algorithms are given when possible.
+
+The function@insert_arc : node_id -> mapping_arc -> mapping -> unit@
+inserts an arc into the identified adjacency pair of the mapping.  The
+arc is only inserted if it does not already exist in the adjacency
+list.  The side-effect of@insert_arc@ is to update physically the
+mapping argument.
+\begin{caml}
+%<programs/chap5/insert_arc.ml
+\end{caml}
+
+The generic way of traversing a mapping is to visit each adjacency
+pair in sequence and, for each pair, traverse each arc in the
+adjacency list, performing some operation on the target node of the
+arc.  The function@do_mapping f : mapping -> unit@ implements the generic
+traversal above, applying the function@f : mapping_arc list ref -> mapping ->@
+\breakcode@node_id -> mapping_arc -> unit@ to each applicable node.
+The first argument to@f@ is a reference to the list of arcs yet to be
+examined; the second argument is the mapping being traversed; the
+third argument is the identifier of the current node being visited;
+and the final argument is the arc currently being examining. The
+definition of@do_mapping@ is given below.
+\begin{caml}
+%<programs/chap5/do_mapping.ml
+\end{caml}
+The function@do_mapping@ physically updates its mapping argument and
+is used to infer arcs and bindings for a mapping, and also to test
+whether a positive-weight cycle exists in a mapping.
+
+Inferring arcs is similar to taking the transitive closure of a
+mapping except Definition~\ref{def:5:inferarcs} determines whether two
+nodes are connected.  In particular, an arc can be inserted between
+two nodes connected by either a zero-weight path if no non-zero weight
+arc exists in the path, or a positive-weight path.  Given a source
+node and an arc that leaves it, the target of the arc is first
+considered.  For each arc that leaves that node, an arc is inferred
+from the source node to the new target node, if appropriate.  An
+inferred arc must itself be traversed so the pending list is reset on
+each iteration of the loop; the function@do_mapping@ ensures that
+revisiting nodes is avoided.  The definition of@infer_arcs@ is given
+below.
+\begin{caml}
+%<programs/chap5/infer_arc.ml
+\end{caml}
+We use@do_mapping@ to define the function@infer_arcs : mapping -> unit@ 
+that infers all possible arcs in a mapping:
+\begin{caml}
+%<programs/chap5/infer_arcs.ml
+\end{caml}
+
+Given a node in a mapping and an arc that has that node as its source,
+the following function is used to infer whether either the source or
+target node is instantiated enough, according to
+Definition~\ref{def:5:inferinst}:
+\begin{caml}
+%<programs/chap5/infer_binding.ml
+\end{caml}
+An application of@do_mapping@ allows all bindings in a mapping to be
+inferred.
+\begin{caml}
+%<programs/chap5/infer_bindings.ml
+\end{caml}
+In a similar vein, a subgoal in a mapping may be instantiated with
+some instantiation pattern.  The
+function@instantiate : instantiation_pattern -> int -> mapping -> unit@
+takes the index of a subgoal in a mapping and carries out this
+operation.
+\begin{caml}
+%<programs/chap5/instantiate.ml
+\end{caml}
+
+The final operation is to determine whether or not a mapping is
+consistent, i.e., contains a positive-weight cycle.  Such mappings
+cannot occur in the SLD-tree and, therefore, such mappings can be
+discarded.  We make use of Caml-light exceptions to abort further
+computation in the event of a positive-weight cycle being discovered
+in a mapping.  We declare the exception
+%[
+exception Inconsistent ;;
+%]
+For a mapping with all inferred arcs, a cycle exists in the mapping
+if, from any node, the target of an arc leaving that node itself
+contains an arc to the original node.  Moreover, the cycle has a
+positive weight if the sum of the weights of the two arcs in question
+are of positive weight.
+\begin{caml}
+%<programs/chap5/positive_cycle.ml
+\end{caml}
+The function@consistent : mapping -> bool@ then determines whether a
+given mapping contains a positive cycle:
+\begin{caml}
+%<programs/chap5/consistent.ml
+\end{caml}
+
+In this section, the machinery to create and manipulate mappings
+according to the important definitions of
+Section~\ref{section:5:mappings} has been presented.  Mappings are
+pervasive in the remainder of the implementation and the functions
+above are used frequently in the remainder of the implementation.  In
+the following section, mappings are used to infer the constraints
+between arguments in a predicate.
+
+
+
+\section{Constraint analysis}
+
+Constraint analysis is an involved process that is implemented using
+backtracking.  The difficulty stems from computing the fixed-point of
+the immediate consequence operator in Section~\ref{section:5:ca}.
+Therefore, as new constraints are inferred, previous clauses must be
+reconsidered since any new constraint may allow further ones to be
+inferred from the old clauses.  As usual, we begin by introducing the
+relevant data types.
+
+Following Definition~\ref{def:5:constraint}, a constraint is a subgoal
+with arcs restricted to only those between the nodes of the subgoal:
+%[
+type constraint == subgoal ;;
+%]
+The data type invariant for a constraint is enforced by restricting
+the arcs that appear in an adjacency list to those with particular
+targets.  The function@restrict_adjs : bool ->@ 
+\breakcode@mapping -> node_id list -> subgoal -> subgoal@ carries out
+this task.  The boolean argument to@restrict_adjs@ indicates whether
+positive-weight arcs that do not connect two black nodes should be
+deleted, a requirement for constructing a summary mapping
+(Definition~\ref{def:5:summary}).  The remaining arguments are: the
+mapping whose adjacency pairs are being restricted; a list of node
+identifiers that are allowable targets of arcs; and the list of
+adjacency pairs to be restricted.  The definition of@restrict_adjs@ is
+given below.
+\begin{caml}
+%<programs/chap5/restrict_adjs.ml
+\end{caml}
+
+A common operation is to merge a constraint with a particular subgoal
+in a mapping, as discussed in Definition~\ref{def:5:merge}.  Each
+adjacency pair in the constraint is merged with the corresponding
+adjacency pair in the subgoal, ensuring that arcs in the constraint
+correspond to arcs in the subgoal.  In particular, the node
+identifiers of arcs in the constraint may not match those in the
+subgoal.  The function@merge_adj : mapping ->@
+\breakcode@(node_id * node_id) list -> (node_id, mapping_arc) adj * (node_id, mapping_arc) adj@
+${}->unit$ updates the given mapping by merging the two adjacency
+pairs.  The second argument is a list of node identifier pairs that
+associates the identifiers of the nodes in the constraint to their
+corresponding nodes in the subgoal.
+\begin{caml}
+%<programs/chap5/merge_adj.ml
+\end{caml}
+The function@merge : subgoal -> int -> mapping -> unit@
+utilises the function@merge_adj@ to merge the given subgoal with the
+$k$th subgoal of the mapping. The mapping is physically updated
+by@merge@. 
+\begin{caml}
+%<programs/chap5/merge.ml
+\end{caml}
+
+The function@mk_constraint : mapping -> constraint@ extracts the
+constraint, if any, from the head of the given mapping.
+\begin{caml}
+%<programs/chap5/mk_constraint.ml
+\end{caml}
+A copy the mapping is made since each node is reset to `white', i.e.,
+not instantiated enough, following the procedure of
+Definition~\ref{def:5:constraint}.  The efficiency obtained in the
+implementation by using destructive updates is traded against the fact
+that a mutable structure cannot be safely shared since any changes are
+reflected in every reference to it.  The boolean argument
+to@restrict_adjs@ is@true@ to keep arcs that do not connect pairs of
+black nodes.
+
+At this point, the algorithm to compute the constraints for a given
+predicate can be presented.  The complication is that all clauses for
+a predicate must be retried for each new constraint inferred, ensuring
+that at least one recursive occurrence of the predicate in the body of
+a clause receives the new constraint.  This enterprise ensures that
+redundant computation is avoided.  The function@recursive_subgoals@
+takes a predicate and one of its mappings, and returns the mapping
+coupled with a pair of integer lists; the first list gives the index
+of recursive calls to the predicate, and the second the remaining
+subgoals.
+\begin{caml}
+%<programs/chap5/recursive_subgoals.ml
+\end{caml}
+
+Recall from Section~\ref{section:5:ca} that the first step of
+constraint analysis is to infer constraints from the facts of a
+predicate; facts have no literals in their body and the immediate
+consequence operator begins with the empty set of constraints.  The
+constraints are stored in the@predicate_database@ hash table, by
+augmenting the type with
+%[
+mutable cns : constraint list;
+%]
+and the accessors 
+%[
+let find_cns = find cns ;;
+let add_cns table c cns = 
+  let data = hashtbl__find table c in data.cns <- data.cns @ cns ;;
+%]
+We initialise@predicate_database@ for a given predicate using the function
+\begin{caml}
+%<programs/chap5/initialise_cns.ml
+\end{caml}
+
+Every permutation of constraints is inserted into the subgoals of a
+mapping.  In each case, if the resulting mapping is consistent, then
+the constraint for its head is inferred as a new constraint.
+Constraint analysis maintains a stack of mappings that require a
+constraint to be inserted for each subgoal.  Formally, the stack
+contains tuples, each tuple having four components: (1)~the current
+mapping; (2)~the index of the current subgoal that requires insertion
+of a constraint; (3)~the indices of the subgoals pending insertion of
+a constraint; and~(4) the constraints yet to be inserted for the
+selected subgoal.  For a stack@s@ of tuples above, the
+function@push_constraints s : constraint list ->@ 
+\breakcode@mapping * (int list * int list) -> unit@ pushes onto@s@ a
+mapping paired with the appropriate indices, such that the properties
+above are satisfied.  In particular, if the mapping has no recursive
+subgoals, then the newly selected subgoal receives its constraints
+from@predicate_database@.  Otherwise, for each recursive subgoal, the
+mapping is pushed onto@s@ with that subgoal selected and using
+constraints from the first argument rather than from the table.  By
+doing so, redundant computation of constraints is avoided.  The
+definition of@push_constraints@ follows.
+\begin{caml}
+%<programs/chap5/push_constraints.ml
+\end{caml}
+
+The function@constraint_analysis : string -> unit@, shown in
+Figure~\ref{fig:5:constraint}, computes the constraints for a
+predicate.  The side-effect of@constraint_analysis@ is to update the
+hash table@predicate_database@ with the constraints inferred for the
+given predicate.  The algorithm terminates when no new constraints are
+inferred for a predicate using the current constraints.
+
+
+
+\section{Query-mapping pairs}
+
+Recall from Definition~\ref{def:5:qmpairs} that a query-mapping pair
+consists of a query pattern and a summary mapping.  Let us begin by
+first giving the type of a query pattern, from
+Definition~\ref{def:5:qp}:
+%[
+type query_pattern == subgoal ;;
+%]
+The function@mk_qp : int -> mapping -> query_pattern@ takes the index
+of a subgoal and a mapping, and creates a query pattern for that
+subgoal.
+\begin{caml}
+%<programs/chap5/mk_qp.ml
+\end{caml}
+The type of a query-mapping pair is as follows:
+%[
+type qmpair =
+    { query : query_pattern ;
+      mapping : mapping 
+    } ;;
+%]
+%
+\begin{boxfig}
+%[
+let constraint_analysis c =
+  let mappings = map (recursive_subgoals c) (find_mappings predicate_database c) in
+  let aug_graphs = ref [] and new_cns = ref [] and finished = ref false in
+  initialise_cns c;
+  new_cns := find_cns predicate_database c;
+  while not !finished do
+    let pending = stack__new () in
+    do_list (push_constraints pending !new_cns) mappings;
+    new_cns := [];
+    while not empty pending do
+      match stack__pop pending with
+        (_,_,_,[]) -> ()
+      | (mapping, k, ks, cn :: cns) ->
+          stack__push (copy_mapping mapping, k, ks, cns) pending;
+          merge cn k mapping;
+          if consistent mapping then
+            match ks with
+              [] ->
+                let new_cn = mk_constraint mapping in
+                if not empty_cn new_cn && not exists (eq_cn new_cn) 
+                    (!new_cns @ find_cns predicate_database c) 
+                then new_cns := new_cn :: !new_cns
+            | j :: js -> 
+                let p = subgoal_name (mapping_subgoal j mapping) in
+                stack__push 
+                  (copy_mapping mapping,j,js,find_cns predicate_database p) pending
+    done;
+    if !new_cns=[] then finished := true else add_cns predicate_database c !new_cns
+  done ;;
+%]
+  \caption{The function~$constraint\_analysis$.}
+  \label{fig:5:constraint}
+\end{boxfig}
+%
+The two components of a query-mapping pair are accessed
+by the functions@qm_query :@
+\breakcode@qmpair -> query_pattern@
+and@qm_mapping : qmpair -> mapping@.  The mapping component of a
+query-mapping pair has both a range and domain, as defined in
+Definition~\ref{def:5:qmpairs}.  Each of these is accessed
+from the mapping using the functions@domain : mapping ->@
+\breakcode@subgoal@ and@range : mapping -> subgoal@.  The
+implementations of these functions are given below.
+\begin{caml}
+%<programs/chap5/qmpair_access.ml
+\end{caml}
+
+According to Definition~\ref{def:5:mkqmpairs}, a query pattern is
+used to generate new mappings from which query-mapping pairs can be
+constructed.  The function@generate_mappings :@
+\breakcode@query_pattern -> mapping list@ performs the first of these
+tasks.
+\begin{caml}
+%<programs/chap5/generate_mappings.ml
+\end{caml}
+Each mapping returned by@generate_mappings@ is consistent.  
+For each such mapping, a query-mapping pair is constructed from it by
+forming the summary of its head and one subgoal.  The
+function@mk_qmpair : int -> mapping -> qmpair@ takes the index of a
+subgoal in the given mapping and returns a query-mapping pair by
+restricting the nodes of the mapping to those of only the head and
+indicated subgoal.  The arcs from these nodes are restricted to only
+those between these nodes.  Furthermore, non-zero arcs that connect
+nodes other than black ones deleted.  The definition of@mk_qmpair@
+follows.
+\begin{caml}
+%<programs/chap5/mk_qmpair.ml
+\end{caml}
+
+The complication with@mk_qmpair@ is that the range of the
+query-mapping pair, produced by@restrict_adjs@, cannot be
+converted to a mapping straight way.  The reason is that, for some
+node~$v$ in the subgoal, $adj\_vertex~(nth\_list~v.id~adjs)\neq v$
+since the node identifiers in the range are unlikely to be valid.  To
+reinstate the data type invariant for the mapping, the nodes in the
+range must have the correct identifiers and the targets of all arcs
+must be consistent with this.  The arithmetic juggling is carried out
+by\hfill@update_id  :  node_id -> int -> (node, mapping_arc) adj -> (node, mapping_arc) adj@ 
+which takes a node identifier~$i$,
+an integer~$n$, and an adjacency pair~$adj$, and returns a new
+adjacency pair in which the node and the target of each arc in the
+adjacency list, with an identifier strictly greater than~$i$, have~$n$
+subtracted from it.  This results in the definition:
+\begin{caml}
+%<programs/chap5/update_id.ml
+\end{caml}
+
+As outlined Section~\ref{section:5:ta}, the composition of
+query-mapping pairs is the fundamental aspect of termination analysis.
+Two query-mapping pairs are composable
+(Definition~\ref{def:5:composeqm}) if the range of the first is
+identical to the query pattern of the second.  This condition
+is embodied in the function@composable : qmpair -> qmpair -> bool@.
+\begin{caml}
+%<programs/chap5/composable.ml
+\end{caml}
+The function@eq_qp : query_pattern -> query_pattern -> bool@ tests
+equality of two query patterns and is defined simply 
+as@eq_qp = eq_cn@.
+
+Given two composable pairs,@compose_qm : qmpair -> qmpair -> qmpair@
+computes their composition.  The idea behind@compose_qm@ is to
+construct a new mapping by `gluing' the two mapping parts of the
+query-mapping pairs together: zero-weight arcs are inserted between
+corresponding nodes in the range of the first pair and domain of the
+second.  The 
+function@glue : mapping -> subgoal * subgoal -> unit@ carries out this
+task.
+\begin{caml}
+%<programs/chap5/glue.ml
+\end{caml}
+The main complication when constructing the new mapping is to ensure
+that the data type invariant is maintained; the identifiers of the
+nodes and arcs in the second mapping will require updating.  The
+function@compose_mappings : mapping -> mapping -> mapping@ relabels
+all the nodes and arcs in the second mapping with appropriate
+identifiers:
+\begin{caml}
+%<programs/chap5/compose_mappings.ml
+\end{caml}
+If the resulting mapping is consistent then a new query-mapping pair
+is generated with the last subgoal as its range.  If the mapping is
+inconsistent, an exception is raised.
+\begin{caml}
+%<programs/chap5/compose_qm.ml
+\end{caml}
+
+The remaining operation is to check whether a query-mapping pair has a
+circular variant (Definition~\ref{def:5:variant}) and, if so, whether
+the variant has a forward positive cycle.  The following exception is
+introduced to indicate that the circular variant does not have a
+forward positive cycle.
+%[
+exception Non_termination of qmpair ;;
+%]
+A variant is checked for a forward positive cycle using the following
+algorithm: zero-weight arcs are inserted between corresponding
+arguments in the variant and then all arcs are inferred.  Naturally,
+the variant will likely be inconsistent so no check for consistency is
+made.  The function@check_variant : qmpair -> qmpair@ is the identity
+on all query-mapping pairs other than those that have a circular
+variant without a forward positive cycle.  In this case, the
+exception@Non_termination@ is raised.
+\begin{caml}
+%<programs/chap5/check_variant.ml
+\end{caml}
+So, the variant has a forward positive cycle if it contains a
+positive-weight arc from the domain to the range, with no similar arc
+in the opposite direction.  The following 
+function@forward_cycle : qmpair -> bool@ makes this determination.
+\begin{caml}
+%<programs/chap5/forward_cycle.ml
+\end{caml}
+All that remains is to provide an implementation of the termination
+test itself in the following section.
+
+
+
+\section{Termination analysis}
+
+In Chapter~\ref{chapter:5}, we adapted the termination analysis
+of~\cite{LS97} to use a new computation rule and described its novel
+application to the automatic generation of a call set for prioritised
+fair SLD-resolution (Definition~\ref{def:5:fairSLD}).  In this
+appendix, we provide algorithms to implement the adapted termination
+test.
+
+When performing termination analysis, it is desirable to follow the
+topological ordering of the predicate dependency graph of a program.
+By doing so, we can assume that each predicate in the body of a clause
+will have been previously analysed.  Again, we update
+the@predicate_database@ table, this time with the two fields
+%[
+mutable tips : instantiation_pattern list;
+mutable analysed : bool;
+%]
+The job of@tips@ is to record the terminating instantiation patterns
+and@analysed@ to record whether the predicate has been analysed for all
+possible instantiation patterns.
+
+The first stage in implementing the new termination test is to find a
+method of mimicking of the computation rule used in the actual
+prioritised SLD-resolution.  The following few functions perform this
+duty.  The function@terminates : subgoal -> bool@
+takes a subgoal, and determines whether its instantiation pattern is
+known to terminate, using the information in@predicate_database@.
+\begin{caml}
+%<programs/chap5/terminates.ml
+\end{caml}
+The function@select_terminating : mapping -> int list -> int maybe@
+takes a mapping and a list of indices of subgoals not yet selected in
+the termination analysis of the mapping.  The result
+of@select_terminating@ is an index from its second argument of the
+first subgoal with a known terminating instantiation pattern.  If no such
+literal can be selected, the result is@Nothing@.
+\begin{caml}
+%<programs/chap5/select_terminating.ml
+\end{caml}
+The function@select_subgoal : mapping * int list -> int maybe@ takes a
+mapping and a list of indices of subgoals already considered in the
+analysis, and proceeds as follows.  We find the indices@js@ of
+subgoals yet to be considered.  Using this list, we select the
+leftmost, known terminating subgoal according to@select_terminating@.
+If no such literal exists, we select the leftmost literal of a
+predicate that has yet to be completely analysed since the current
+termination pattern of it may terminate.  This case deals with
+predicates that appear in the same strongly connected component of the
+predicate dependency graph.  Finally, if we cannot select such a
+literal then we assume that the goal is floundered.
+\begin{caml}
+%<programs/chap5/select_subgoal.ml
+\end{caml}
+The function@enum : int -> int -> int list@ takes two integers~$m$
+and~$n$, and returns the list~$[m,\dots,n]$.  We select the leftmost
+unexplored literal using the following function.
+\begin{caml}
+%<programs/chap5/select_leftmost.ml
+\end{caml}
+
+Termination analysis maintains a stack of mappings from
+which to generate query-mapping pairs, corresponding to the
+exploration of each branch in the actual SLD-tree.  The stack contains
+tuples, each with the following four components: (1)@mapping :@
+\breakcode@mapping@, the
+current mapping being considered in the termination test; 
+(2)@js : int list@, the indices of the subgoals in@mapping@ already
+identified as terminating; (3)@selected :@
+\breakcode@(int * bool) maybe@, such
+that if@selected@ is the value@Just (k,terminates)@,
+then the currently selected subgoal is@mapping_subgoal k mapping@,
+and@terminates@ is@true@ if the subgoal is already known to terminate;
+and~(4)@ips : instantiation_pattern list@, the untried
+instantiation patterns for the selected subgoal.  
+
+For a stack@s@ of tuples above,@push_mappings s : mapping * int list -> unit@ 
+pushes a mapping with its already analysed subgoals onto@s@ such that
+the properties above are satisfied.
+\begin{caml}
+%<programs/chap5/push_mapping.ml
+\end{caml}
+Moreover, each constraint for the selected subgoal is inserted into
+the mapping before pushing it onto@s@; if there are no
+constraints---constraint analysis is an optional part of termination
+analysis---then the mapping itself is pushed onto the stack.
+
+The crux of termination analysis is to generate all query-mapping
+pairs for a query and check that those with circular variants contain
+a forward positive cycle.  Consequently, the majority of computation
+involves composing existing query-mapping pairs with new ones.  In
+terms of efficiency, we maintain two hash tables, each taking
+predicates to query-mapping pairs; one table maps predicates to pairs
+whose query pattern is labelled by that predicate, and the second to
+pairs whose range is so labelled.  Both tables are required to
+facilitate constant time access to the current set of query-mapping
+pairs since every possible composition must be considered.  The sundry
+functions to access the tables are trivial and their definitions
+are omitted.
+
+The function@termination_test : query_pattern -> bool@, shown in
+Figure~\ref{fig:5:tt}, tries to determine whether the query pattern
+terminates.  The test begins by generating all the initial mappings
+for the query pattern, storing them on the@pending@ stack.  The
+algorithm continues until@pending@ is empty or a circular variant is
+discovered that does not contain a forward positive cycle.  On each
+iteration of the loop, the selected literal of the current mapping is
+considered: for each of its subsuming binding patterns, the mapping is
+instantiated appropriately and placed onto@pending@, unless the
+selected literal is the last remaining one.
+
+\begin{boxfig}
+  \addtolength\textheight{-15.31131pt}
+  \vbox to\textheight{
+    \vfill
+    \begin{caml}
+%<programs/chap5/termination_test.ml
+    \end{caml}
+    \vfill
+    \caption{The function~$termination\_test$.}
+    \label{fig:5:tt}}
+\end{boxfig}
+
+If the selected literal is not known to terminate, then the
+query-mapping pair is constructed for the mapping and the selected
+literal.  If the resulting pair is new, further mappings are generated
+from its range query pattern.  The function@generate_qm@ takes the
+stack, the two query-mapping pair hash tables, and the new
+query-mapping pair, and implements the above tasks.
+%[
+let generate_qm stack qm_domain qm_range qm =
+  if mem_qm qm_domain qm then begin
+    Nothing
+  end else
+    let new_qp = mk_qp 1 (qm_mapping qm) in
+    add_qm qm_domain qm_range qm;
+    if not mem_qp qm_domain new_qp then begin
+      do_list (fun mapping -> push_mapping stack (mapping,new_qp,[]))  
+        (generate_mappings new_qp);
+    end;
+    Just qm ;;
+%]
+
+A new query-mapping pair is composed with all existing query-mapping
+pairs and any circular variants are checked for forward positive
+cycles.  The function@compose_all_qms@ takes the two tables and a
+query-mapping pair, and performs all applicable compositions of pairs.
+\begin{caml}
+%<programs/chap5/compose_all_qms.ml
+\end{caml}
+Any newly created pairs are added to the tables and then each pair is
+composed in the same fashion.  The intricate point is that each new
+query-mapping pair is added immediately to the tables and is,
+therefore, guaranteed to be composed with all any remaining new pairs
+at a later date.  This subtlety is a product of performing both left
+and right compositions in@compose_all_qms@.  The implementation of
+termination analysis is now complete.  
+

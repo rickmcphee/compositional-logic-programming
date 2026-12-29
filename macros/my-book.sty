@@ -1,0 +1,185 @@
+
+\def\abstractname{Abstract}
+
+\newenvironment{abstract}{%
+  \if@twocolumn
+  \section*{\abstractname}%
+  \else
+  \vfill\small
+  \begin{center}%
+    {\bfseries \abstractname\vspace{-.5em}\vspace{\z@}}%
+  \end{center}%
+  \quotation
+  \fi}
+{\if@twocolumn\else\endquotation\fi\vfill}
+
+
+\renewcommand\chapter{\if@openright\cleardoublepage\else\clearpage\fi
+                    \thispagestyle{empty}%
+                    \global\@topnum\z@
+                    \@afterindentfalse
+                    \secdef\@chapter\@schapter}
+
+\def\@makechapterhead#1{\vbox to 13\baselineskip{%
+    {\parindent \z@ \raggedright \reset@font 
+      \if@mainmatter
+        \large\rmfamily
+        \@chapapp{} \thechapter
+      \fi 
+      \par \vskip 7\p@ \hrule depth 1.5pt \vskip 12\p@ 
+      \huge\bfseries #1 \par \nobreak \vfil}}}
+
+\def\@makeschapterhead#1{\vbox to 13\baselineskip{%
+    \vspace*{1.5\baselineskip} { \parindent \z@ \raggedright \hrule
+      depth 1.5pt \vskip12pt \huge \bfseries #1\par \nobreak \vfil}}}
+
+\renewcommand\section{\@startsection{section}{1}{\z@}%
+  {-4.5ex \@plus -1ex \@minus -.2ex}%
+  {2.3ex \@plus.2ex}%
+  {\reset@font\large\bfseries}}
+
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
+  {-4.0ex\@plus -1ex \@minus -.2ex}%
+  {1.5ex \@plus .2ex}%
+  {\reset@font\normalsize\bfseries}}
+
+\setlength\leftmargini  {2.5em}
+\setlength\leftmarginii {2.2em}
+\setlength\leftmarginiii{1.87em}
+\setlength\leftmarginiv {1.7em}
+\setlength\leftmarginv  {1em}
+\setlength\leftmarginvi {1em}
+\setlength\leftmargin   {\leftmargini}
+
+\setlength  \labelsep  {.5em}
+\setlength  \labelwidth{\leftmargini}
+\addtolength\labelwidth{-\labelsep}
+
+\def\ChapterNotes{\section{Chapter notes}}
+
+\def\twoup{%
+  \input 2up.tex \special{landscape}
+  \source{1000}{210mm}{297mm} \target{900}{297mm}{210mm}
+  }
+
+\def\labelitemi{$\m@th\bullet$}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%% page style
+
+\def\headbreak{%
+  \kern3pt{\normalfont\normalsize\rmfamily /}\kern3pt\relax}
+
+\def\ps@frontmatter{\let\@mkboth\@gobbletwo
+  \def\@oddhead{\hbox{}{\normalfont\small\slshape\rightmark} \hfil
+    {\normalfont\small\rmfamily\thepage}}%
+  \def\@oddfoot{}%
+  \def\@evenhead{{\normalfont\small\rmfamily\thepage\relax} \hfil
+    {\normalfont\small\slshape\leftmark\hbox{}}}
+  \def\@evenfoot{}%
+  \def\chaptermark##1{%
+    {\markboth{##1}{##1}}}
+  \def\sectionmark##1{}%
+  \def\subsectionmark##1{}}
+
+\def\ps@exercises{\let\@mkboth\@gobbletwo
+  \def\@oddhead{\hbox{}{\normalfont\small\slshape\rightmark} \hfil
+    {\normalfont\small\rmfamily\thepage}}%
+  \def\@oddfoot{}%
+  \def\@evenhead{{\normalfont\small\rmfamily\thepage\relax} \hfil
+    {\normalfont\small\slshape\leftmark\hbox{}}}
+  \def\@evenfoot{}%
+  \def\chaptermark##1{}%
+  \def\sectionmark##1{}%
+  \def\subsectionmark##1{}}
+
+\def\ps@myheadings{\let\@mkboth\@gobbletwo
+  \def\@oddhead{\hbox{}{\normalfont\small\slshape\rightmark} \hfil
+    {\normalfont\small\rmfamily\thepage}}%
+  \def\@oddfoot{}%
+  \def\@evenhead{{\normalfont\small\rmfamily\thepage\relax} \hfil
+    {\normalfont\small\slshape\leftmark\hbox{}}}
+  \def\@evenfoot{}%
+  \def\chaptermark##1{%
+    {\markboth{\thechapter\headbreak##1}{\thechapter\headbreak##1}}}
+  \def\sectionmark##1{%
+    {\markright{\thesection\headbreak##1}}}%
+  \def\subsectionmark##1{}}
+
+\def\ps@appendix{\let\@mkboth\@gobbletwo
+  \def\@oddhead{\hbox{}{\normalfont\small\slshape\rightmark} \hfil
+    {\normalfont\small\rmfamily\thepage}}%
+  \def\@oddfoot{}%
+  \def\@evenhead{{\normalfont\small\rmfamily\thepage\relax} \hfil
+    {\normalfont\small\slshape\leftmark\hbox{}}}
+  \def\@evenfoot{}%
+  \def\chaptermark##1{\markboth{##1}{##1}}
+  \def\sectionmark##1{}%
+  \def\subsectionmark##1{}}
+
+\pagestyle{myheadings}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%% general 
+
+\renewcommand\cleardoublepage{%
+  \clearpage\if@twoside \ifodd\c@page\else
+  \hbox{}\thispagestyle{empty}
+  \newpage\if@twocolumn\hbox{}\newpage\fi\fi\fi}  
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%% file handling
+
+\def\thisischapter#1{\setcounter{chapter}{#1} \chaptermark{}
+                     \addtocounter{chapter}{-1}}
+
+\def\getchaprefs{\input chapref.tex \relax}
+
+\def\Appendix{\appendix}
+
+\def\inputs{\def\documentclass{\@ifnextchar[{\@dock}{\@@dock}}
+  \def\Appendix{} \def\getchaprefs{} \def\@dock[##1]##2{}
+  \def\@@dock##1{} \def\document{}
+  \def\enddocument{\clearpage\thispagestyle{empty}}}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Bibliography
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Table of contents
+
+\renewcommand\tableofcontents{%
+    \if@twocolumn
+      \@restonecoltrue\onecolumn
+    \else
+      \@restonecolfalse
+    \fi
+    \chapter*{\contentsname
+        \@mkboth{%
+           \MakeUppercase\contentsname}{\MakeUppercase\contentsname}}%
+    \vskip-2\baselineskip
+    \@starttoc{toc}%
+    \if@restonecol\twocolumn\fi
+    }
+
+
+%\renewcommand\l@section      {\@undottedtocline{1}{2em}{3em}}
+%\renewcommand\l@subsection   {\@undottedtocline{1}{2em}{3em}}
+%\renewcommand\l@subsubsection{\@undottedtocline{1}{2em}{3em}}
+
+\def\@undottedtocline#1#2#3#4#5{\ifnum #1>\c@tocdepth \else
+  {\leftskip #2\relax \rightskip \@tocrmarg \parfillskip -\rightskip
+    \parindent #2\relax\@afterindenttrue
+   \interlinepenalty\@M
+   \leavevmode
+   \@tempdima #3\relax
+   \advance\leftskip \@tempdima \null\hskip -\leftskip
+    {#4}\nobreak\hfill \nobreak
+           \hbox to\@pnumwidth{%
+             \hfil\normalfont \normalcolor #5}\par}\fi}

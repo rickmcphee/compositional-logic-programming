@@ -1,0 +1,12 @@
+reverse "abcde" Y.
+
+reverse "abcdefghij" Y.
+
+reverse "abcdefghijklmno" Y.
+
+reverse "abcdefghijklmnopqrst" Y.
+
+reverse "abcdefghijklmnopqrstuvwxy" Y.
+
+reverse "abcdefghijklmnopqrstuvwxyz1234" Y.
+

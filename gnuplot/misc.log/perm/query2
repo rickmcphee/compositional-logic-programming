@@ -1,0 +1,14 @@
+perm X "a" .
+
+perm X "ab" .
+
+perm X "abc" .
+
+perm X "abcd".
+
+perm X "abcde".
+
+perm X "abcdef" .
+
+perm X "abcdefg" .
+

@@ -1,0 +1,9 @@
+# Language definition for lgrind -lcaml.  Covers the OCaml and Caml Light
+# keywords used in the listings.  lgrind itself ships no Caml definition.
+caml|Caml|ocaml:\
+	:cb=\(\*:ce=\*\):sb=":se=\e":id=_':\
+	:kw=and as assert begin class constraint do done downto else end\
+	exception external false for fun function functor if in include\
+	inherit initializer lazy let match method module mutable new not\
+	object of open or private rec sig struct then to true try type val\
+	virtual when where while with:

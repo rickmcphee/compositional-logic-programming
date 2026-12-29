@@ -1,0 +1,15 @@
+perm "a" Y .
+
+perm  "ab" Y .
+
+perm  "abc" Y .
+
+perm  "abcd" Y .
+
+perm  "abcde" Y .
+
+perm  "abcdef" Y .
+
+
+perm "abcdefg" Y .
+

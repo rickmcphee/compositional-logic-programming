@@ -1,0 +1,71 @@
+\documentclass[fleqn,11pt,oneside]{book}
+
+%% Documentation: /com7/tex6.1/doc/latex2e/[amslatex,base,misc,tools]
+
+\usepackage{thesis}             % McPhee's thesis style file
+
+\addtolength\textheight{10ex}
+\addtolength\oddsidemargin{1em}
+\addtolength\topmargin{2ex}
+
+\setcounter{tocdepth}{3}
+\setcounter{secnumdepth}{2}
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Title pages.
+
+\pagestyle{empty}
+\input{title}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Table of contents and acknowledgements.
+
+\pagestyle{myheadings}
+\pagenumbering{roman}
+\pdfbookmark[0]{Contents}{toc}  %%% additional bookmark for ToC
+\tableofcontents
+
+\input{ack}
+% Take a newpage so that the current page is numbered in roman
+\newpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\pagenumbering{arabic}
+
+\input{chap1}
+\input{chap2.lgrind}
+\input{chap3}
+\input{chap4}
+\input{chap5}
+\input{chap6}
+\input{chap7}
+\appendix
+\input{appA.lgrind}
+\input{appB.lgrind}
+\input{appC.lgrind}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Bibliography.
+
+\newpage
+\markboth{\bibname}{\bibname}
+% Add a TOC entry for the bibliography that is not bold.
+\addtocontents{toc}
+{\protect\contentsline{chapter}
+  {\protect\numberline{\mbox{}}{\rm\bibname}}{\rm\thepage}{}}
+\label{chap:bib}
+\pdfbookmark[0]{\bibname}{chap:bib}
+\raggedright
+\bibliography{home}
+\bibliographystyle{/home/mcphee/tex/OUCL/bst/agsm}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\end{document}
+
+
+% mode: "latex-mode"
+

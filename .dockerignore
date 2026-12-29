@@ -1,0 +1,16 @@
+# Send only what the build reads.
+*
+!Makefile
+!lgrindef
+!*.tex
+!thesis.sty
+!thesis.bbl
+!macros
+!figs
+!gnuplot
+!programs
+macros/papersize.sty
+macros/lgrind.sty
+macros/harvard.sty
+**/._*
+**/.DS_Store

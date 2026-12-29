@@ -1,0 +1,761 @@
+
+\chapter{Implementing fair OLDT-resolution}
+\label{app:B}
+%@+
+In Chapter~\ref{chapter:4}, we defined fair OLDT-resolution and,
+although it does not guarantee the construction of a finite search
+tree, showed that it can improve upon the termination behaviour of
+fair SLD-resolution for a number of example compositional programs.
+However, at any stage in an OLDT-resolution there may be several
+possible transformations to apply to a node in a tree.  Without
+directing the search, we could continue to generate trees whose
+answers are not required for the computation.  Although fairness
+guarantees that no such tree will be developed indefinitely, this
+concept introduces a potential inefficiency when considering an
+implementation of fair resolution.  In particular, some partially
+computed trees in fair resolution may become disconnected from the
+main OLDT-tree.  In this appendix, we introduce data structures and
+algorithms that eliminate these problems.  Although cycle detection is
+important in a tabled interpreter since more programs would terminate
+than in SLD-resolution, we will present a version here that does not
+employ cycle detection to keep the implementation simple.
+
+
+
+\section{Tables}
+
+As a consequence of active nodes depending on their corresponding
+answer nodes, we require an efficient way to access answer nodes and,
+moreover, to determine if a particular literal already appears as the
+root of an OLD-tree.  We do this by creating a~\emph{table} that maps
+terms to values of some sort.  In fact, tables are pervasive in the
+interpreter since they also facilitate quick lookup for terms. We
+specify the type of a table, and its associated operations, in the
+interface to the@table@ module, given below.
+\begin{caml}
+%<programs/chap4/table.mli
+\end{caml}
+
+We create a table using the function@new : unit -> 'a t@, the
+polymorphic type@'a@ being the target of the table, i.e., the entry in
+the table associated with a term.  Since table access and updates will
+occur frequently, we must ensure that the above operations are
+efficient.  One efficient method of indexing terms is by using
+generalised~\emph{tries}, an idea suggested in~\cite{RRSSW95}.  In
+this section, we study the implementation of tries of terms.
+
+Tries are multiway branching trees, classically applied to the problem
+of lexicographic searching.  The underpinning technique of tries is to
+fragment canonically a large data structure into smaller parts that
+can collectively be used to index the entire structure incrementally.
+So, in the case of dictionary words, each character of the word is
+used to index a branch in a node of the trie.  With respect to logic
+programming terms, we can use each constant symbol and variable name
+to index branches.  The fragments of the indexing data structure are
+sequenced using a list; consequently any data type having such an
+interpretation can form the index of a trie.  We call the list
+representation of the data structure the~\emph{key} of the trie. 
+
+Our logic programming terms have a straightforward representation as a
+list: terms can be thought of themselves as trees and the inorder
+traversal of this tree can be used to convert terms to keys.
+We must, however, make a simple observation to discriminate completely
+between the various possible occurrences of constants and variables
+in a term.  Since our terms are of a curried nature, the same constant
+or variable could quite possibly appear in a different term with a
+different number of arguments.  To distinguish such occurrences, we
+augment each component of a term's key with the number of arguments
+it has.  The function@flatten : int -> term -> term * int list@
+transforms a term into its unique representation as a list, the integer
+argument being the number of arguments of the given term.
+\begin{caml}
+%<programs/chap4/flatten.ml
+\end{caml}
+The function@unflatten : term * int list -> term@ satisfies the
+identity
+\begin{equation*}
+  unflatten\compose flatten~0 = id
+\end{equation*}
+and can be defined straightforwardly, although we omit its definition
+here.
+
+Owing to the fact that tries can share common portions of keys, a
+terminal node in a trie cannot simply be identified by a node that has
+no branches.  A terminal node can appear anywhere in a trie and we
+must, therefore, explicitly distinguish them from other nodes in the
+trie.  A node in a trie comprises: a~\emph{key} field; a~\emph{data}
+field (to record whether it is a terminal node); and a pointer to the
+next part in the trie.  In fact, the data field allows us to use tries
+as tables since we can assign an arbitrary value to this field of a
+terminal node.  Of course, since only some nodes in a trie terminate a
+key, we employ the@maybe@ data type to distinguish terminal nodes from
+other nodes:
+%[
+type 'a maybe = 
+    Nothing
+  | Just of 'a ;;
+%]
+
+A non-terminal node has its@data@ field set to@Nothing@.  The type of
+a trie is given by the mutually recursive data type
+\begin{caml}
+%<programs/chap4/trie.ml
+\end{caml}
+parametrised by the type of the key,@'a@, and the type of the target
+entries,@'b@.  We could employ data structures other than lists to
+represent the collection of nodes in a trie: representations like
+balanced binary trees or hash tables could allow more efficient access
+to the node associated with a particular key.  We develop the
+following programs to abstract over the actual choice of data
+structure.
+
+An empty trie is created using the
+function@new : unit -> ('a,'b) trie@, defined as
+\begin{caml}
+%<programs/chap4/new-trie.ml
+\end{caml}
+and the function@mk_node : 'a -> ('a,'b) node@ creates a new node with
+the given key:
+\begin{caml}
+%<programs/chap4/mk_node.ml
+\end{caml}
+A node is inserted into a trie using@insert : ('a,'b) node -> ('a,'b) trie -> unit@, whose
+side-effect is to update the list of nodes in the trie, defined as:
+\begin{caml}
+%<programs/chap4/insert.ml
+\end{caml}
+The function@assoc : 'a -> ('a, 'b) trie -> ('a, 'b) node@ finds
+the node with the given key field in a trie:
+\begin{caml}
+%<programs/chap4/assoc.ml
+\end{caml}
+If no such node exists, the build-in Caml exception@Not_found@ is
+raised. 
+
+New keys are inserted into a trie, after being converted into their
+list representation, using the 
+function@add : 'a list -> 'b -> ('a,'b) trie -> unit@.  We
+assume that the key we are inserting does not already occur in the
+trie:
+\begin{caml}
+%<programs/chap4/trie-add.ml
+\end{caml}
+
+The function@find : 'a list -> ('a,'b) trie -> 'b@ takes the list
+representation of a key, and returns its associated value in the trie.
+If the key does not exist in the trie, we raise the
+exception@Not_found@.
+\begin{caml}
+%<programs/chap4/trie-find.ml
+\end{caml}
+
+Now we can implement the@table@ module by the program
+\begin{caml}
+%<programs/chap4/table.ml
+\end{caml}
+
+As well as using tables to implement association mappings for terms,
+we will also use them to implement~\emph{sets} of terms;  in
+particular, tables facilitate efficient membership tests for sets of
+terms.  In this case, a set of terms is a table whose target is of
+type@bool@:
+%[
+type term_set == bool table__t ;;
+%]
+The function@mem : term -> term_set -> bool@ tests membership of a set
+of terms and is defined below.
+%[
+let mem l set = try find l set with Not_found -> false ;;
+%]
+In the following section, we describe the computer representation of
+OLD-trees.
+
+
+
+\section{OLD-trees}
+
+In this section, we present the implementation of the type of
+OLD-trees, and its associated operations, after discussing the
+requirements for the data type.  Recall from
+Definition~\ref{def:4:OLDT} that an OLD-tree
+is rooted at a node that contains a single literal and has a number of
+branches equal to the number of program clauses for that literal.  A
+branch connects to a child node that contains a number of subgoals.
+Each subgoal in a child node can be considered the root of its own
+OLD-tree;  from this, we can form the forest of OLD-trees that
+comprise an OLDT-tree.  
+
+The first aspect of an OLD-tree we consider is the representation of
+its children.  As answers are returned to a goal, we create new
+subgoals to develop and so, in the representation of an OLD-tree, we
+must maintain the current state of the children of the tree.  For
+example, consider the abstract representation of an OLD-tree depicted
+in Figure~\ref{fig:4:OLDTree}; the completion of the
+subgoal~\literal{arc a Z} in node~2 provides two answer substitutions
+that update node~2 to nodes~3 and~5; we only represent the current,
+uncompleted children in an OLDT-tree.  So, the current children of
+this tree are the nodes~1 and~5.  Notice that since node~3 is
+completely evaluated and that node~2 has been updated, neither is
+represented as a current child.
+
+\begin{boxfig}
+  \begin{center}
+    \input{old-tree.tex}
+  \end{center}
+  \caption{An example OLD-tree.}
+  \label{fig:4:OLDTree}
+\end{boxfig}
+
+Each child in an OLD-tree must record the substitution of the
+OLD-resolution, $\theta$ that annotates the arc connecting the child
+to its parent node.  From an implementation point of view, it is
+useful for each OLD-tree to record the initial answer
+substitution~$\chi$ of the current derivation, such that the entire
+computed answer thus far is~$\theta\comp\chi$.  The final pieces of
+information that an OLD-tree maintains are the number of program
+clauses tried for it and a list of the `answers' discovered so far in
+its resolution, the type of which we will introduce later.
+
+Another consideration for OLD-trees is the order in which to develop
+them.  For this purpose, it is instructive to conceptualise a fair
+OLD-tree as a process that can spawn child processes where each child
+process is itself an OLD-tree.  We have a choice of how to develop
+these child processes; we can develop them~\emph{eagerly}, i.e., as
+soon as they are created, or, in the case of fair OLDT-resolution, we
+can impose a fair selection of child processes such that a particular
+child is not further developed until its parent process has
+sprouted~\emph{all} of its child processes.  The latter procedure
+creates a `frontier' of OLD-trees that can each be developed one
+resolution step at a time to maintain fairness.
+
+Each leaf OLD-tree in the frontier requires the construction of a
+child using either program or answer clause resolution, depending on
+whether it is an answer or active node, respectively.  Locating leaf
+nodes in the OLDT-tree is not as simple as one might perhaps imagine.
+Unfortunately, it is not enough simply to record the leaves in the
+expanding frontier since the frontier changes dynamically as leaves
+become completely evaluated and their answers are returned to goals.
+Rather, we must locate leaves by traversing the OLDT-tree in some
+fashion, e.g., by a depth-first traversal, examining each branch in
+the tree until we encounter a leaf.  After performing a computation
+step, we backtrack to the last partially explored branch of the tree
+and attempt to find subsequent leaves.
+
+As the forest of OLD-trees grows, so does the number of OLD-trees we
+must traverse until we find a leaf.  Consequently, the traversal of
+the OLDT-tree can be quite time consuming if we have to visit each
+OLD-tree in the forest.  Fortunately, it is not necessary to
+visit~\emph{all} the OLD-trees in the forest, only those that present
+a choice of paths to traverse.  A path is a sequence of connected
+OLD-trees and is unique when the current child of each OLD-tree
+contains only one subgoal.  Such a path is called a~\emph{spine} of
+the tree.  The plan is to collect those OLD-trees in the forest that
+chart unique paths in the tree.  This way, we can limit the number of
+OLD-trees we must visit in order to locate a leaf.  To illustrate,
+consider the goal  
+\begin{prolog}
+# :- add 100 100 200.
+\end{prolog}
+that produces the spine shown in Figure~\ref{fig:4:spine}.
+\begin{boxfig}
+  \vskip1ex
+  \begin{center}
+    \input{spine.tex}
+  \end{center}
+  \caption{The spine formed by \literal{\#:-add~100~100~200}.}
+  \label{fig:4:spine}
+\end{boxfig}
+In this spine, each node forms the root of an OLD-tree.  We can
+collect all these trees in a sequence such that its frontier leaf is
+the head of the sequence.  In many derivations, the length of a spine
+can be considerable and, as we shall see shortly, representing parts
+of the OLD-tree forest using spines allows us to access the current
+leaf in time independent of the length of the spine.
+
+From all the requirements discussed above, we arrive at the following
+mutually recursive data type declaration for OLD-trees:
+%[
+type old_tree =
+    { label : term;
+      answer : substitution;
+      answers : answers;
+      program_clause : int;
+      mutable children : (forest list * substitution) list 
+    }
+
+and forest = 
+    { first : old_tree; 
+      mutable spine : old_tree list
+    } ;;
+%]
+The data type invariant for a forest~$F$, is that@F.spine@ contains
+at least one OLD-tree, and that@F.first@ is the the last OLD-tree
+in@F.spine@.  Also, each OLD-tree in@F.spine@ has only one subgoal in
+its current child.  Finally, for a spine~$[t_0;t_1;\dots;t_n]$, we
+have the relationship, for~$n\geq0$ and each~$0\leq i<n$:
+\begin{equation*}
+  t_i=hd~(fst~t_{i+1}.children)
+\end{equation*}
+for consecutive OLD-trees in the spine.
+
+An OLD-tree is constructed 
+using@mk_tree : substitution -> term -> old_tree@ which takes the
+answer substitution computed so far for the derivation and the root
+label of the tree.  The function@mk_forest : old_tree -> forest@
+generalises a leaf OLD-tree to a forest:
+%[
+let mk_forest t = { root = t; spine = [t] } ;;
+%]
+and the function@sprout : forest -> unit@ ensures that the
+given forest adheres to the data type invariant.  Its definition is
+\begin{caml}
+%<programs/chap4/sprout.ml
+\end{caml}
+The accessor 
+function@children : forest -> (forest list * substitution) list@
+returns the children of the last OLD-tree in the forest
+as
+%[
+let children forest = (hd forest.spine).children ;;
+%]
+and the function@current_goal : forest -> forest list@ returns
+the current goal of the last OLD-tree in the given forest
+%[
+let current_goal forest = 
+  match children forest with
+    [] -> []
+  | ch :: chrn -> fst ch ;;
+%]
+
+
+
+\section{Variants of terms}
+
+A common operation on literals is to check whether it is a `variant'
+of another, i.e., if they are identical up to the 
+renaming of variables.  We create a variant of a literal
+by replacing its variables with a canonical choice of identifier.  The
+function@variant : term -> term@ performs this replacement.  So, if we
+have two terms@u@ and@v@ that are identical up to the renaming of
+variables, then@variant u = variant v@.  We retrieve the variables 
+from a term by an inorder traversal of its abstract representation as
+a tree using the function@set_of_vars : term -> string list@.  Each
+variable in the list is associated with a canonical identifier using
+the function@new_vars : string list -> string * string list@, defined
+as follows:
+%[
+let new_vars ys = 
+  fst (it_list (fun (xs,n) x -> ((x, "_V" ^ string_of_int n) :: xs, n + 1)) 
+         ([],0) ys) ;;
+%]
+Using this association list, we create the canonical representation of
+a term via the function@rename : string * string list -> term -> term@,
+%[
+let rec rename xs = function
+    Const c -> Const c
+  | Var x -> Var (assoc x xs)
+  | App (f,g)) -> App (rename xs f, rename xs g) ;;
+%]
+and define@variant@ in terms of these functions
+%[
+let variant t = rename (new_vars (set_of_vars t)) t ;;
+%]
+
+
+
+\section{Traversing OLDT-trees}
+
+An OLDT-tree is simply the forest of OLD-trees that develops from the
+root OLD-tree.  The distinguished root for a 
+query~\literal{\#:-A_1,\dots,A_n} is an OLD-tree with a special label
+and only one child node whose subgoals are~\literal{A_1,\dots,A_n}.
+As mentioned earlier, we develop the OLDT-tree by visiting each leaf in
+the tree, performing a computation step on it.  The only obligation
+that we must adhere to during a traversal is that, after a finite
+number of steps, every leaf must be selected for resolution so that we
+maintain fairness.
+
+The manner in which this traversal is performed dictates how the
+OLDT-tree is generated.  Naturally, many different methods of
+traversal are possible, like depth-first and breadth-first.  Moreover,
+alternative traversal strategies, like bounded depth-first search,
+could employ heuristics to obtain good efficiency behaviour in
+practice.  We delay the discussion of this point until later and opt
+for depth-first traversal of the tree.
+
+Earlier, we stipulated that only one variant of a subgoal, called the
+answer node, should be developed using program clause resolution
+whilst all others, called active nodes, should perform answer clause
+resolution.  Deciding on when active nodes can begin to perform answer
+clause resolution is one choice that influences the efficiency of
+OLDT-resolution.  In our implementation, we allow active nodes to
+receive answers only once their corresponding answer node is
+completely evaluated, known as~\emph{local scheduling} of
+answers.  Local scheduling helps restrict the size of the OLDT-tree
+by preventing the return of many meaningless answers to a goal.
+If an answer node depends on an active node, i.e.,  
+if there is a cycle in the OLD-tree, then the active node must receive
+answers, otherwise the answer node can never become completely
+evaluated.  For example, this situation arose with node~1 in
+Figure~\ref{fig:4:path:OLDT}.
+
+We record the active nodes encountered during the traversal of an
+OLDT-tree using the global 
+set@answer_nodes : term_set@:
+%[
+let answer_nodes = table__new () ;;
+%]
+In fact, we store variants of literals in the set to avoid
+distinguishing between literals identical up to the renaming of
+variables.
+
+As we traverse the OLDT-tree, it can change dynamically as completely
+evaluated subgoals return their answer substitutions to a goal.  As
+these substitutions are applied over a goal, new subgoals are created
+and the old subgoals are discarded.  We can determine if the current
+child of a tree has been updated by the completion of a subgoal by
+checking to see if the number of the subgoals in a goal has decreased
+since the last visit to this goal.  The@traverse@ function performs a
+backtracking traversal of an OLD-tree, maintaining the state of the
+traversal on the stack@path@ that contains the subgoals
+left to examine in the current traversal.  The 
+stack@path : (forest * (int * int)) stack__t@ holds pairs of the
+form@(forest, (i,n))@, where
+\begin{equation*}
+  n = list\_length~(current\_child~forest)
+\end{equation*}
+and~$0\leq i\leq n$.  Moreover, for successive
+elements~$(forest,(i,n))$ and~$(forest',(i',n'))$ on@path@, we have
+that
+\begin{equation*}
+  forest'=nth\_list~(i-1)~(current\_child~forest).
+\end{equation*}
+When~$n=0$ for~$forest'$, then~$hd~forest.spine$ is a leaf node.
+The memoisation of the number of subgoals of a child~$n$ is used to
+determine if the OLDT-tree has been dynamically updated by a
+completely evaluated literal; should this number decrease on
+backtracking, then a completely evaluated literal has updated the
+child and we can then recommence the examination of the new subgoals
+for leaf nodes.
+\begin{boxfig}
+\begin{caml}
+%<programs/chap4/traverse.ml
+\end{caml}
+\caption{The definition of the function~$traverse$.}
+\label{fig:4:traverse}
+\end{boxfig}
+
+The function@traverse@ returns a leaf of the forest and the parent of
+the leaf if it has one.  When there are no more leaves left to visit,
+the exception@stack__Empty@ is raised.  As we progress with the
+traversal, we record the selected literals, i.e., the answer nodes, in
+the table@answer_nodes@ and skip any subsequent subgoals corresponding
+to active nodes.  The definition of@traverse@ is given in
+Figure~\ref{fig:4:traverse}.
+
+
+
+\section{Answers}
+
+The pervasive operation in the tabled interpreter is the return
+of answers for a subgoal to a goal.  Each OLD-tree records
+its own computed answers which, in turn, depend on the answers
+computed for each subgoal in the child of the tree.  An
+OLDT-refutation can contain a considerable number of OLD-trees and so
+answers substitutions are proportionally comprised of long
+compositions of unifiers.  Unfortunately, our current representation
+of substitutions as finite mappings becomes inefficient owing to
+the large number of applications we must perform as we return
+answers.  Nevertheless, this is the only area in the implementation
+where performance suffers due to the representation of substitutions.
+Rather than adopting a new representation for substitutions
+universally, we instead employ a new data structure for answers in
+isolation.
+
+Recall that the answer substitution for a refutation is the
+composition of all the substitutions of the OLD-resolutions along
+the refutation.  Each OLD-tree corresponding to the resolutions along
+a derivation records its own substitution so we can adopt a
+representation of answer substitutions as a~\emph{trail} of lists of
+variable/term pairs, where each variable is explicitly associated with
+its binding term.  A trail is implemented as a linked sequence of such
+lists, the link being made to next completed OLD-tree in the trail and
+a terminal node in a trail indicated with the@maybe@
+constructor@Nothing@.  We define the following:
+%[
+type answer == (string * term) list ;;
+
+type trail == answer * old_tree maybe ;;
+%]
+The answers for an OLD-tree are a list of such trails in the
+table.  We could implement a trail more efficient
+using lookup tables instead of linked lists but, again, to keep the
+implementation descriptive rather than efficient, we will use the
+linked list implementation.  One further requirement for answers is
+that we must be able to determine duplicate solutions, so answers also
+contain a set of the answer terms, themselves.
+%[
+type answers = 
+  { list : trail list;
+    set : bool table__t
+  } ;;
+%]
+
+The function@apply_answer : answer -> term -> term@
+takes an association list representation of a substitution and applies
+it over the given term, in analogy with the 
+function@apply : substitution -> term -> term@. The definition
+of@apply_answer@ is given below.
+
+\begin{caml}
+%<programs/chap4/apply_answer.ml
+\end{caml}
+
+The job of@insert_answers : substitution -> old_tree -> bool@ is to
+update the answers of the OLD-tree by inserting the substitution, if
+it is not a duplicate.  The boolean valued result of@insert_answers@
+is@false@ if the answer was a duplicate and@true@ otherwise.
+\begin{caml}
+%<programs/chap4/insert_answer.ml
+\end{caml}
+The subtle point with@insert_answer@ is that the answer we insert is
+terminal in terms of the trail;  such answers are immediately
+generated by successful resolution of facts, for example, and thus do
+not link to answers of child subgoals.
+
+Once an OLD-tree has been completely evaluated, we place it
+in@complete_nodes@ so that subsequent calls may be retrieved from the
+table.  The answers will, however, be stored as a trail in the table
+and we must convert this into a list of substitutions.
+The function@gather_answers : old_tree -> answer list@
+produces a list of all the alternative representation answer
+substitutions for an OLD-tree by traversing the trail and accumulating
+the answers.  
+\begin{caml}
+%<programs/chap4/gather_answers.ml
+\end{caml}
+The function@compose : answer -> answer -> answer@, which is defined
+in@get_answers@, composes two answers and returns a tabled answer,
+restricted to the variables of@tree@.  Although gathering the answer
+from a table is an efficient operation and, moreover, is only carried
+put once tabled answers are actually required, we could record the
+substitutions we derive to avoid having to recompute them.  Such an
+extension to the data type of answers is simple but we do not
+implement this optimisation.
+
+The function@tabled_answers : old_tree -> string list -> substitution list@ 
+takes a tree and collects all its answers.  The slight complication is
+that the variables  in the domain of the answers returned are those of
+the tabled tree.  Naturally, we wish to apply the answers to literals
+in a goal with different variable names.  We cope with this
+requirement by passing a list of variables to@tabled_answers@ that
+replace the variables in the domain of each answer.
+\begin{caml}
+%<programs/chap4/tabled_answers.ml
+\end{caml}
+
+The child of an OLD-tree must be updated whenever answers are returned
+from one of its subgoals.  Given three substitutions~$(\phi,\theta,\chi)$, 
+$mk\_child~(\phi,\theta,\chi)$@: child list ->@
+\breakcode@(forest list * substitution) list@ 
+creates a new child as follows:  the substitution~$\phi$ is the returned
+solution which is applied over each subgoal in the goal, $\theta$ is
+the existing substitution of the OLD-resolution for the child,
+and~$\chi$ is the computed answer thus far in the current derivation.
+Therefore, the new substitution of the OLD-resolution
+is~$\phi\comp\theta$ and the answer of each new subgoal is the
+composition~$\phi\comp\theta\comp\chi$.
+\begin{caml}
+%<programs/chap4/mk_child.ml
+\end{caml}
+In the following section, we present the procedure that embodies fair
+OLDT-resolution.
+
+
+
+\section{OLDT-resolution}
+
+We use the function@mk_root : term list -> forest@ to create a special
+OLD-tree, called the root, from a given query.  
+%[
+let mk_root ls = 
+  let l = it_list (fun x y -> App (x,Var y)) (Const "#") !vars in
+  let tree = mk_tree idsub l in
+  tree.children <- [ (map (fun l -> mk_forest (mk_tree idsub l)) ls, idsub) ];
+  let root = mk_forest tree in sprout root; root ;;
+%]
+So, for a
+query~\literal{\#:-A_1,\dots,A_n}, where~$n\geq1$, we create the
+OLD-tree labelled with the special term~\literal{\#:-X_1 \dots X_m},
+where the variables~$X_1,\dots,X_m$, for~$m\geq0$, are the distinct
+variables of~$A_1,\dots,A_n$.  We create this `dummy' term so that we
+can avoid reporting duplicate solutions, as we shall see shortly.
+
+From the root, we repeatedly traverse the tree, locating leaves and
+performing either program clause resolution or answer clause
+resolution.  The latter case arises when a variant of the label of the
+current leaf OLD-tree already occurs in the table@complete_nodes@.  In
+this instance, we immediately return all answers from the table to
+the goal and traverse any new leaves.  In the former case,  the
+current leaf does not appear in the table and our action depends on
+the state of its current child.  If it has no children, then we check
+to see if it is completely evaluated.  If so, we can enter it in the
+table and update the forest by returning answers to the appropriate
+goal.  If it is not completely evaluated, then we must perform a
+resolution step with a previously untried program clause.
+In the case where there are no literals in the child, then we have
+found a refutation and we report the solution if it is not a
+duplicate.  In the final case, we ensure that the data type invariant
+for the forest is maintained by sprouting the current forest.
+
+In the case where the current leaf OLD-tree has already been
+completely evaluated, we take its computed answers from the table and
+return them to its containing goal, removing that literal from the new
+goal and applying each answer substitution over the remaining
+subgoals.  The action taken depends on whether the completed leaf
+OLD-tree is the only member of the spine, in which case, we must
+update the parent forest, or update the previous tree on the spine.
+\begin{caml}
+%<programs/chap4/return_answers.ml
+\end{caml}
+The side-effect of@return_answers@ is to update the head node of the
+parent spine, ensuring that the data type invariant for the forest is
+maintained.  
+
+In the case where the parent is another OLD-tree on the spine, we
+delete the head of the spine in addition to returning the solutions.
+\begin{caml}
+%<programs/chap4/update_spine.ml
+\end{caml}
+The spine itself traces the path of the trail and the answer we insert
+in@tree@ depends on the answers for@child@.  Therefore, we create a
+link in the trail that will allow us to recover the entire answers
+for@tree@ at a later date.
+
+The function@resolve : term list -> unit@ takes a goal, converts it
+into the special root OLD-tree, and performs fair OLDT-resolution on
+it until completely evaluated.  The condition for this is given by
+the function@completely_evaluated : old_tree -> bool@, defined as
+%[
+let completely_evaluated tree = 
+  let i = tree.program_clauses in 
+  tree.children = [] && i <> list_length (clauses tree.label) ;;
+%]
+where the function@clauses : term -> clause list@ returns the program
+clauses from the database for the predicate of the given term.
+
+We commence the resolution by creating the root OLD-tree for the
+query, the@path@ stack, and the@active_nodes@ table.  We repeat the
+traversal of the forest of OLD-trees until the root OLD-tree is
+completely evaluated.
+%[
+let resolve ls =
+  let root = new_root ls 
+  and path = stack__new () and active_nodes = table__new () in
+  while not completely_evaluated root.first do
+    let (parent,forest) = traverse path root active_nodes
+    and finished = ref false in
+%]
+If the root OLD-tree is not completely evaluated, there must be at
+least one leaf node in the tree.  Once we have located the first
+unexamined leaf in the inorder traversal, we may be able to perform
+several computation steps.  We introduce another@while@ loop that
+terminates when the current leaf OLD-tree has been fully processed.
+The first step in the loop is to check whether the leaf OLD-tree has
+already been evaluated. 
+%[
+    while not !finished do
+      let leaf = hd forest.spine in
+      let tabled = try Just (find (variant leaf.label) complete_table) with 
+        Not_found -> Nothing in
+%]
+If@leaf@ has been previously evaluated, the action taken depends on
+whether its parent OLD-tree is contained on@forest.spine@ or in
+the@parent@ structure returned by@traverse@.  The latter case arises
+when@forest.spine@ contains only@leaf@.  Here,@return_answers@ returns
+all the answers from the completed OLD-tree to the goal
+containing@leaf@ as a subgoal.  This operation updates the goal,
+providing new subgoals to traverse.  Therefore, we terminate the inner
+loop and traverse the new subgoals in the updated goal.
+%[
+      if tabled <> Nothing && parent <> Nothing && singleton forest.spine 
+      then 
+        let (Just tabled_tree) = tabled in
+        return_answers tabled_tree parent; finished := true
+%]
+In the case where other OLD-trees occupy@forest.spine@, we 
+remove@leaf@ from the spine and return its tabled answers to its
+parent tree.  Since the parent tree is on the spine, we know that
+there will only be one subgoal in its current goal, namely@leaf@.  We
+re-use@return_answers@, ensuring that the invariant pertaining to the
+second argument is satisfied.
+%[
+      else if tabled <> Nothing && not singleton forest.spine then 
+        let (Just tabled_tree) = tabled in
+        forest.spine <- tl forest.spine;
+        return_answers tabled_tree (Just (forest,(1,1)))
+%]
+Returning solutions in this case may result in a refutation for the
+spine, the effect of which is captured below.  Therefore, we iterate
+round the loop again with@forest@ updated.
+
+Should@leaf@ not be previously evaluated, we examine its current
+child.  If@leaf@ has no children then we begin by checking whether it
+is completely evaluated.  If so, we add the label of@leaf@
+to@complete_nodes@ and, again, distinguish the cases where@leaf@ is
+the only member of@forest.spine@ and where other trees exist on the
+spine.  In the latter case, we use@update_spine@ to ensure that the
+trail of answers for the spine is maintained correctly.  
+%[
+      else match leaf.children with
+        [] ->                         
+          if completely_evaluated leaf then begin
+            table__add (variant leaf.label) leaf complete_nodes;
+            if singleton forest.spine then begin
+              return_answers leaf parent; finished := true
+            end else update_spine forest
+%]
+In the case of@leaf@ having program clauses left to resolve with, we
+perform a resolution step with a previously untried clause.  The
+function@new_clause : old_tree -> clause@ returns such a clause from
+the database.
+%[
+          end else begin
+            try 
+              let (l,ls) = new_clause leaf in    
+              let phi = unify leaf.label l in
+              let chi = compose phi leaf.answer in
+              leaf.children <- [ map (fun l -> mk_tree chi (apply phi l)) ls, phi ]
+            with No_unifier -> ()
+          end
+%]
+
+A resolution step may result in the immediate subrefutation of a
+literal.  This situation is identified by the current goal of@leaf@
+being empty.  Here, we insert the substitution of the OLD-resolution
+into the answers of the OLD-tree and, furthermore, report the solution if
+appropriate.  Explicitly, we report the solution if@leaf@ is, in fact,
+the root OLD-tree and the solution is not a duplicate, or if the
+first OLD-tree on@forest.spine@ is the root and the current answer of
+the OLD-refutation is not a duplicate.  
+%[
+      | ([],theta) :: chrn ->
+          let inserted = insert_answer theta leaf in
+          leaf.children <- chrn;
+          if parent = Nothing then
+            let chi = compose theta leaf.answer in
+            if (leaf == root.first && inserted) || insert_answer chi root.first
+            then report_solution chi
+%]
+The definition of@report_solution : substitution -> unit@ is omitted. 
+
+The final case for the inner loop simply ensures that the data type
+invariant for@forest@ is maintained. 
+%[
+      | (ls,_) :: chrn -> sprout forest; finished := true
+    done
+  done ;;
+%]
+This completes the implementation of OLDT-resolution.
+
+

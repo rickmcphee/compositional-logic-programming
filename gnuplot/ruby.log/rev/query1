@@ -1,0 +1,12 @@
+rev "abcde" Y.
+
+rev "abcdefghij" Y.
+
+rev "abcdefghijklmno" Y.
+
+rev "abcdefghijklmnopqrst" Y.
+
+rev "abcdefghijklmnopqrstuvwxy" Y.
+
+rev "abcdefghijklmnopqrstuvwxyz1234" Y.
+
