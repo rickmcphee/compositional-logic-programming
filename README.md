@@ -14,6 +14,12 @@ The PDF is written to `build/thesis.pdf`, with the LaTeX log beside it.
 The first build downloads a TeX Live image of about 2.5 GB and needs a
 network connection. `make clean` removes `build/`.
 
+## Layout
+
+The chapters, appendices and the main file, `thesis.tex`, are in `src/`.
+The style file and saved bibliography are at the top level, with the figures,
+plots and program listings in their own folders.
+
 ## Notes
 
 - TeX Live is pinned to the 2025 release in the `Dockerfile`.
@@ -34,7 +40,7 @@ network connection. `make clean` removes `build/`.
 
 - `thesis.sty`: the maths shorthands (`=`, `<`, `->` and so on) are switched on
   after `amsmath` has started up, and `gathered` is updated to match it.
-- `chap5.tex`: one `\label` moved out of an unnumbered equation.
+- `src/chap5.tex`: one `\label` moved out of an unnumbered equation.
 - `Makefile`: replaces the old one and the `bin/grind` script.
 
 ## Licence
